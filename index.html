@@ -190,6 +190,12 @@
           <i data-lucide="lock" class="w-4 h-4"></i>
         </button>
 
+        <button onclick="openCloudModal()" id="cloudSyncBtn" title="雲端帳號與同步"
+          class="glass-card px-2.5 py-2 rounded-xl text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5 text-xs font-medium">
+          <i data-lucide="cloud" id="cloudIcon" class="w-4 h-4 text-sky-800"></i>
+          <span class="hidden sm:inline" id="cloudBtnLabel">雲端登入</span>
+        </button>
+
         <button onclick="openBackupModal()" title="備份與匯出"
           class="glass-card p-2 rounded-xl text-stone-700 hover:bg-white/95 transition">
           <i data-lucide="download" class="w-4 h-4"></i>
@@ -311,6 +317,72 @@
             class="px-5 py-2 rounded-xl text-sm font-semibold bg-teal-700 text-white hover:bg-teal-800 transition shadow-xs">儲存此日總餘額</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 4. Firebase 雲端帳號與同步視窗 -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
+    <div class="glass-card bg-white/95 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-stone-800 flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-sky-800"></i>
+          <span>雲端帳號與自動備份</span>
+        </h3>
+        <button onclick="closeCloudModal()" class="p-1.5 rounded-full hover:bg-sky-50 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 未登入狀態 -->
+      <div id="cloudLoggedOutView" class="space-y-4">
+        <p class="text-xs text-stone-600 leading-relaxed">
+          登入 Google 帳號後，你的「小金庫」資產紀錄與月底快照會自動加密備份到你的專屬 Firebase 雲端空間，換手機或平板登入都能即時同步。
+        </p>
+        <button onclick="signInWithGoogle()"
+          class="w-full py-2.5 px-4 rounded-2xl bg-sky-800 hover:bg-sky-900 text-white text-sm font-semibold transition flex items-center justify-center gap-2 shadow-xs">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>使用 Google 帳號登入並同步</span>
+        </button>
+        <p id="cloudAuthError" class="text-xs text-rose-600 hidden leading-relaxed"></p>
+      </div>
+
+      <!-- 已登入狀態 -->
+      <div id="cloudLoggedInView" class="hidden space-y-4">
+        <div class="bg-sky-50/80 border border-sky-200/70 rounded-2xl p-3.5 flex items-center gap-3">
+          <img id="cloudUserAvatar" src="" alt="" class="w-10 h-10 rounded-full border border-white shadow-2xs hidden" />
+          <div id="cloudUserFallbackAvatar" class="w-10 h-10 rounded-full bg-sky-200 text-sky-900 flex items-center justify-center font-bold text-sm">U</div>
+          <div class="min-w-0 flex-1">
+            <div id="cloudUserName" class="text-sm font-bold text-stone-800 truncate">已登入使用者</div>
+            <div id="cloudUserEmail" class="text-xs text-stone-500 truncate"></div>
+          </div>
+          <span id="cloudSyncBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-teal-800 shrink-0">已同步</span>
+        </div>
+
+        <div class="text-xs text-stone-600 flex items-center justify-between px-1">
+          <span>最近雲端同步時間</span>
+          <span id="cloudLastSyncText" class="font-semibold text-stone-700">尚未同步</span>
+        </div>
+
+        <div class="space-y-2">
+          <button onclick="manualUploadToCloud()"
+            class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-teal-50/90 hover:bg-teal-100/80 text-teal-900 text-xs sm:text-sm font-semibold transition border border-teal-200/70">
+            <span class="flex items-center gap-2"><i data-lucide="cloud-upload" class="w-4 h-4"></i> 立即上傳本機資料覆蓋雲端</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+
+          <button onclick="manualDownloadFromCloud()"
+            class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-sky-50/90 hover:bg-sky-100/80 text-sky-900 text-xs sm:text-sm font-semibold transition border border-sky-200/70">
+            <span class="flex items-center gap-2"><i data-lucide="cloud-download" class="w-4 h-4"></i> 從雲端重新載入最新資料</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+
+          <button onclick="signOutFromCloud()"
+            class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-stone-100/90 hover:bg-stone-200/70 text-stone-700 text-xs sm:text-sm font-medium transition border border-stone-200">
+            <span class="flex items-center gap-2"><i data-lucide="log-out" class="w-4 h-4"></i> 登出雲端帳號</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -617,6 +689,9 @@
 
     function saveData() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      if (window.scheduleCloudSync) {
+        window.scheduleCloudSync();
+      }
     }
 
     function getSortedHistory(item) {
@@ -1524,6 +1599,225 @@
 
     render();
     checkLockOnStart();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAx6o-ShErgtyJF2Dtrm_ZVfY4JyUOowqI",
+      authDomain: "little-vault-tyc.firebaseapp.com",
+      projectId: "little-vault-tyc",
+      storageBucket: "little-vault-tyc.firebasestorage.app",
+      messagingSenderId: "150118678621",
+      appId: "1:150118678621:web:dc969ae6b5a6991059cdb4"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let syncTimer = null;
+
+    function setSyncStatus(text, isBusy = false) {
+      const badge = document.getElementById('cloudSyncBadge');
+      const label = document.getElementById('cloudBtnLabel');
+      if (badge) {
+        badge.textContent = text;
+        badge.className = isBusy
+          ? 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 shrink-0'
+          : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-teal-800 shrink-0';
+      }
+      if (label && currentUser) {
+        label.textContent = isBusy ? '同步中...' : '已雲端同步';
+      }
+    }
+
+    function updateLastSyncTime(ts) {
+      const el = document.getElementById('cloudLastSyncText');
+      if (!el) return;
+      if (!ts) {
+        el.textContent = '尚未同步';
+        return;
+      }
+      const d = new Date(ts);
+      el.textContent = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    async function pushToCloud(user, silent = true) {
+      if (!user) return;
+      setSyncStatus('同步中...', true);
+      try {
+        const now = Date.now();
+        const ref = doc(db, 'users', user.uid, 'vault', 'main');
+        await setDoc(ref, {
+          assets: state.data.assets || [],
+          snapshots: state.data.snapshots || [],
+          updatedAt: now
+        });
+        localStorage.setItem('lv_last_cloud_sync', String(now));
+        updateLastSyncTime(now);
+        setSyncStatus('已同步', false);
+        if (!silent) alert('已成功將本機資料上傳並備份至雲端！');
+      } catch (err) {
+        console.error('Cloud upload error:', err);
+        setSyncStatus('同步失敗', false);
+        if (!silent) alert('雲端上傳失敗：' + (err.message || err));
+      }
+    }
+
+    async function pullFromCloudOnLogin(user, forceAsk = false) {
+      if (!user) return;
+      setSyncStatus('檢查雲端...', true);
+      try {
+        const ref = doc(db, 'users', user.uid, 'vault', 'main');
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const cloudData = snap.data();
+          const hasLocalRaw = !!localStorage.getItem(STORAGE_KEY);
+
+          if (forceAsk && hasLocalRaw) {
+            const useCloud = confirm('偵測到你的雲端帳號已有備份資料！\n\n按「確定」：載入雲端資料覆蓋目前畫面\n按「取消」：保留目前本機資料並上傳覆蓋雲端');
+            if (!useCloud) {
+              await pushToCloud(user, true);
+              return;
+            }
+          }
+
+          state.data = {
+            assets: Array.isArray(cloudData.assets) ? cloudData.assets : [],
+            snapshots: Array.isArray(cloudData.snapshots) ? cloudData.snapshots : []
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+          if (cloudData.updatedAt) {
+            localStorage.setItem('lv_last_cloud_sync', String(cloudData.updatedAt));
+            updateLastSyncTime(cloudData.updatedAt);
+          }
+          render();
+          setSyncStatus('已同步', false);
+        } else {
+          // 雲端尚無資料，自動把目前本機資料上傳建立第一份雲端備份
+          await pushToCloud(user, true);
+        }
+      } catch (err) {
+        console.error('Cloud sync error:', err);
+        setSyncStatus('讀取失敗', false);
+      }
+    }
+
+    window.scheduleCloudSync = () => {
+      if (!currentUser) return;
+      clearTimeout(syncTimer);
+      setSyncStatus('準備同步...', true);
+      syncTimer = setTimeout(() => {
+        pushToCloud(currentUser, true);
+      }, 800);
+    };
+
+    window.openCloudModal = () => {
+      const errEl = document.getElementById('cloudAuthError');
+      if (errEl) errEl.classList.add('hidden');
+      const m = document.getElementById('cloudModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.closeCloudModal = () => {
+      const m = document.getElementById('cloudModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+
+    window.signInWithGoogle = async () => {
+      const errEl = document.getElementById('cloudAuthError');
+      errEl.classList.add('hidden');
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request') {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (e2) {
+            errEl.textContent = '登入失敗：' + (e2.message || e2);
+            errEl.classList.remove('hidden');
+          }
+        } else {
+          errEl.textContent = '登入失敗：' + (err.message || err);
+          errEl.classList.remove('hidden');
+        }
+      }
+    };
+
+    window.signOutFromCloud = async () => {
+      if (!confirm('確定要登出雲端帳號嗎？（本機資料仍會保留）')) return;
+      await signOut(auth);
+      closeCloudModal();
+    };
+
+    window.manualUploadToCloud = async () => {
+      if (!currentUser) return;
+      if (!confirm('確定要用目前畫面的本機資料覆蓋雲端備份嗎？')) return;
+      await pushToCloud(currentUser, false);
+    };
+
+    window.manualDownloadFromCloud = async () => {
+      if (!currentUser) return;
+      await pullFromCloudOnLogin(currentUser, false);
+      alert('已從雲端載入最新資料！');
+    };
+
+    getRedirectResult(auth).catch(() => {});
+
+    onAuthStateChanged(auth, async (user) => {
+      const isNewLogin = !currentUser && !!user;
+      currentUser = user;
+
+      const outView = document.getElementById('cloudLoggedOutView');
+      const inView = document.getElementById('cloudLoggedInView');
+      const btnLabel = document.getElementById('cloudBtnLabel');
+      const cloudIcon = document.getElementById('cloudIcon');
+
+      if (user) {
+        outView.classList.add('hidden');
+        inView.classList.remove('hidden');
+        btnLabel.textContent = '已雲端同步';
+        cloudIcon.classList.remove('text-sky-800');
+        cloudIcon.classList.add('text-teal-700');
+
+        document.getElementById('cloudUserName').textContent = user.displayName || '小金庫使用者';
+        document.getElementById('cloudUserEmail').textContent = user.email || '';
+
+        const avatar = document.getElementById('cloudUserAvatar');
+        const fallback = document.getElementById('cloudUserFallbackAvatar');
+        if (user.photoURL) {
+          avatar.src = user.photoURL;
+          avatar.classList.remove('hidden');
+          fallback.classList.add('hidden');
+        } else {
+          avatar.classList.add('hidden');
+          fallback.classList.remove('hidden');
+          fallback.textContent = (user.displayName || user.email || 'U')[0].toUpperCase();
+        }
+
+        const savedTs = localStorage.getItem('lv_last_cloud_sync');
+        if (savedTs) updateLastSyncTime(Number(savedTs));
+
+        await pullFromCloudOnLogin(user, isNewLogin);
+      } else {
+        outView.classList.remove('hidden');
+        inView.classList.add('hidden');
+        btnLabel.textContent = '雲端登入';
+        cloudIcon.classList.remove('text-teal-700');
+        cloudIcon.classList.add('text-sky-800');
+      }
+      lucide.createIcons();
+    });
   </script>
 </body>
 </html>
