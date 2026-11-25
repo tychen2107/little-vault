@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小金庫 — 個人資產與投資成本手帳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#d8edf6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="小金庫">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-sans: 'LXGW WenKai TC', 'Noto Sans TC', cursive, sans-serif;
+    }
+    body {
+      font-family: var(--font-sans);
+      color: #35474c;
+      min-height: 100vh;
+      margin: 0;
+      /* 淺藍色為主、淺綠色與淺黃色為輔的多層次水彩橫向刷色暈染背景 */
+      background-color: #eef6f8;
+      background-image:
+        radial-gradient(ellipse 145% 22% at 42% 6%, rgba(188, 224, 240, 0.85) 0%, rgba(226, 244, 248, 0.3) 68%, transparent 100%),
+        radial-gradient(ellipse 140% 19% at 68% 20%, rgba(204, 236, 218, 0.78) 0%, rgba(245, 244, 206, 0.35) 62%, transparent 100%),
+        radial-gradient(ellipse 150% 24% at 35% 36%, rgba(180, 219, 238, 0.82) 0%, rgba(232, 246, 250, 0.3) 66%, transparent 100%),
+        radial-gradient(ellipse 135% 18% at 62% 52%, rgba(246, 239, 194, 0.76) 0%, rgba(208, 237, 218, 0.38) 62%, transparent 100%),
+        radial-gradient(ellipse 150% 24% at 45% 68%, rgba(184, 222, 241, 0.84) 0%, rgba(206, 236, 222, 0.35) 66%, transparent 100%),
+        radial-gradient(ellipse 140% 20% at 32% 84%, rgba(202, 235, 215, 0.74) 0%, rgba(246, 240, 198, 0.35) 65%, transparent 100%),
+        radial-gradient(ellipse 145% 22% at 56% 96%, rgba(186, 223, 240, 0.84) 0%, rgba(235, 247, 250, 0.35) 68%, transparent 100%),
+        linear-gradient(180deg, #d8edf6 0%, #ebf6f4 18%, #d4ebf5 38%, #f2f5e4 56%, #d6ecf6 76%, #e7f4ed 90%, #d9eef7 100%);
+      background-attachment: fixed;
+    }
+
+    /* 細緻水彩橫向刷色與自然筆觸肌理疊層 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.56;
+      background-image:
+        repeating-linear-gradient(178deg,
+          rgba(255, 255, 255, 0.52) 0px,
+          rgba(255, 255, 255, 0.14) 10px,
+          rgba(176, 216, 235, 0.20) 21px,
+          rgba(198, 232, 214, 0.18) 32px,
+          rgba(244, 236, 190, 0.18) 42px,
+          rgba(255, 255, 255, 0.46) 54px);
+    }
+
+    .glass-card {
+      background: rgba(253, 255, 255, 0.80);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 28px -8px rgba(96, 142, 160, 0.14), 0 2px 6px rgba(96, 142, 160, 0.05);
+    }
+
+    .glass-card-hover {
+      transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    }
+    .glass-card-hover:hover {
+      transform: translateY(-2px);
+      background: rgba(254, 255, 255, 0.95);
+      box-shadow: 0 14px 32px -8px rgba(88, 136, 155, 0.20);
+    }
+
+    .pill-badge {
+      background: rgba(244, 251, 252, 0.88);
+      border: 1px solid rgba(196, 224, 232, 0.85);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(138, 184, 200, 0.45); border-radius: 9999px; }
+  </style>
+</head>
+<body class="relative antialiased selection:bg-sky-200/60">
+  <!-- 啟動解鎖密碼遮罩 -->
+  <div id="lockScreen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+    style="background: linear-gradient(165deg, #d8edf6 0%, #ebf6f4 45%, #f2f5e4 100%);">
+    <div class="glass-card bg-white/90 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-white">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-sky-200 via-emerald-100 to-amber-100 flex items-center justify-center border border-white shadow-xs">
+        <i data-lucide="lock" class="w-6 h-6 text-sky-900"></i>
+      </div>
+      <h2 class="text-xl font-bold text-stone-800 mb-1">小金庫已上鎖</h2>
+      <p class="text-xs text-stone-500 mb-4">請輸入開啟密碼以檢視資產明細</p>
+
+      <form onsubmit="handleUnlock(event)" class="space-y-3">
+        <input type="password" inputmode="numeric" id="unlockInput" placeholder="請輸入密碼" autocomplete="off"
+          class="w-full text-center tracking-widest text-lg rounded-2xl border border-sky-200 bg-white px-4 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        <p id="unlockError" class="text-xs text-rose-600 hidden">密碼不正確，請再試一次</p>
+        <button type="submit"
+          class="w-full py-2.5 rounded-2xl bg-sky-800 hover:bg-sky-900 text-white text-sm font-semibold transition shadow-xs">
+          解鎖進入
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 密碼鎖設定視窗 -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
+    <div class="glass-card bg-white/95 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-stone-800 flex items-center gap-2">
+          <i data-lucide="shield-lock" class="w-5 h-5 text-sky-800"></i>
+          <span>開啟密碼鎖設定</span>
+        </h3>
+        <button onclick="closePinModal()" class="p-1.5 rounded-full hover:bg-sky-50 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="pinStatusText" class="text-xs text-stone-600 mb-4 leading-relaxed"></p>
+
+      <form onsubmit="handleSavePin(event)" class="space-y-3">
+        <div id="oldPinWrap" class="hidden">
+          <label class="block text-xs font-semibold text-stone-600 mb-1">目前密碼</label>
+          <input type="password" inputmode="numeric" id="oldPinInput" placeholder="請輸入原本的密碼"
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1" id="newPinLabel">設定新密碼（建議 4～6 位數字）</label>
+          <input type="password" inputmode="numeric" id="newPinInput" required placeholder="請輸入新密碼"
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">再次確認新密碼</label>
+          <input type="password" inputmode="numeric" id="confirmPinInput" required placeholder="再輸入一次確認"
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
+        </div>
+        <p id="pinModalError" class="text-xs text-rose-600 hidden"></p>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button type="button" id="removePinBtn" onclick="handleRemovePin()"
+            class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">
+            關閉密碼鎖
+          </button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closePinModal()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-sky-50 transition">取消</button>
+            <button type="submit"
+              class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-800 text-white hover:bg-sky-900 transition shadow-xs">儲存密碼</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="app" class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <!-- 頂部標題列 -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-7">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('home')">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-200 via-emerald-100 to-amber-100 flex items-center justify-center shadow-xs border border-white">
+          <i data-lucide="piggy-bank" class="w-5 h-5 text-sky-900/85"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-800">小金庫</h1>
+          <p class="text-xs text-stone-500">原幣別總餘額 · 投入本金 · 隨手記日期足跡</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="togglePrivacy()" id="privacyBtn" title="顯示/隱藏金額"
+          class="glass-card px-3 py-2 rounded-xl text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5 text-xs font-medium">
+          <i data-lucide="eye" id="privacyIcon" class="w-4 h-4"></i>
+          <span class="hidden sm:inline" id="privacyLabel">隱藏金額</span>
+        </button>
+
+        <button onclick="openAddModal()"
+          class="bg-sky-800/90 hover:bg-sky-900 text-sky-50 px-3.5 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 text-xs sm:text-sm font-medium">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>新增帳戶/標的</span>
+        </button>
+
+        <button onclick="openPinModal()" title="設定開啟密碼"
+          class="glass-card p-2 rounded-xl text-stone-700 hover:bg-white/95 transition">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+        </button>
+
+        <button onclick="lockNow()" id="quickLockBtn" title="立即上鎖"
+          class="glass-card p-2 rounded-xl text-sky-900 hover:bg-white/95 transition hidden">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+        </button>
+
+        <button onclick="openBackupModal()" title="備份與匯出"
+          class="glass-card p-2 rounded-xl text-stone-700 hover:bg-white/95 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主視圖容器 -->
+    <main id="mainView"></main>
+  </div>
+
+  <!-- 1. 新增帳戶 / 標的視窗 -->
+  <div id="assetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
+    <div class="glass-card bg-white/95 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-stone-800">新增資產帳戶 / 標的</h3>
+        <button onclick="closeAddModal()" class="p-1.5 rounded-full hover:bg-sky-50 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="assetForm" onsubmit="handleCreateAsset(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">資產類型</label>
+            <select id="assetCategory" onchange="updateCreateFormFields()"
+              class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300">
+              <option value="deposit">銀行存款</option>
+              <option value="invest">投資投入本金</option>
+              <option value="policy">保單 / 儲蓄險</option>
+              <option value="gold">黃金存摺 (g)</option>
+            </select>
+          </div>
+
+          <div id="currencyFieldWrap">
+            <label class="block text-xs font-semibold text-stone-600 mb-1">幣別 / 單位</label>
+            <select id="assetCurrency"
+              class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300">
+              <option value="TWD">TWD 新台幣</option>
+              <option value="USD">USD 美金</option>
+              <option value="JPY">JPY 日圓</option>
+              <option value="EUR">EUR 歐元</option>
+              <option value="AUD">AUD 澳幣</option>
+              <option value="CNY">CNY 人民幣</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">帳戶 / 標的名稱</label>
+            <input type="text" id="assetName" required placeholder="例如：台新 Richart、006208"
+              class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">記錄日期</label>
+            <input type="date" id="assetDate" required
+              class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          </div>
+        </div>
+
+        <div id="dynamicCreateFields" class="space-y-3"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">備註（選填）</label>
+          <input type="text" id="assetNote" placeholder="例如：緊急預備金、定期定額扣款戶"
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAddModal()"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-sky-50 transition">取消</button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-800 text-sky-50 hover:bg-sky-900 transition shadow-xs">建立項目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 帶日期更新總餘額視窗 -->
+  <div id="updateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
+    <div class="glass-card bg-white/95 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="updateModalTitle" class="text-lg font-bold text-stone-800">更新最新總餘額</h3>
+        <button onclick="closeUpdateModal()" class="p-1.5 rounded-full hover:bg-sky-50 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="updateModalSub" class="text-xs text-stone-500 mb-3">請填寫該日期的「總餘額」。若月初想回頭補記上個月底數字，可直接選上個月底日期。</p>
+
+      <form id="updateForm" onsubmit="handleSaveUpdate(event)" class="space-y-4">
+        <input type="hidden" id="updateAssetId" />
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-stone-600">更新日期</label>
+            <button type="button" onclick="setPrevMonthEndDate()"
+              class="text-[11px] font-semibold text-teal-800 hover:underline flex items-center gap-0.5">
+              <i data-lucide="calendar-clock" class="w-3 h-3"></i>
+              <span>一鍵跳至上個月底</span>
+            </button>
+          </div>
+          <input type="date" id="updateDate" required
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        </div>
+
+        <div id="dynamicUpdateFields" class="space-y-3"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">本次變動備註（選填）</label>
+          <input type="text" id="updateNote" placeholder="例如：上個月底結算、薪資入帳、加碼買進"
+            class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeUpdateModal()"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-sky-50 transition">取消</button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl text-sm font-semibold bg-teal-700 text-white hover:bg-teal-800 transition shadow-xs">儲存此日總餘額</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 備份與資料管理視窗 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
+    <div class="glass-card bg-white/95 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-stone-800">資料備份與還原</h3>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full hover:bg-sky-50 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-stone-600 mb-4 leading-relaxed">
+        所有帳戶與歷史日期足跡皆安全保存在您的瀏覽器本機空間（LocalStorage）。建議每月底結算後匯出 JSON 備份檔留存。
+      </p>
+      <div class="space-y-2.5">
+        <button onclick="exportJSON()"
+          class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-rose-50/90 hover:bg-rose-100/80 text-sky-900 text-sm font-medium transition border border-sky-200/60">
+          <span class="flex items-center gap-2"><i data-lucide="file-json" class="w-4 h-4"></i> 下載完整 JSON 備份檔</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+
+        <label class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-amber-50/90 hover:bg-amber-100/80 text-amber-900 text-sm font-medium transition border border-amber-200/60 cursor-pointer">
+          <span class="flex items-center gap-2"><i data-lucide="upload" class="w-4 h-4"></i> 匯入 JSON 備份還原</span>
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </label>
+
+        <button onclick="clearAllData()"
+          class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-stone-100/90 hover:bg-stone-200/70 text-stone-700 text-sm font-medium transition border border-stone-200">
+          <span class="flex items-center gap-2"><i data-lucide="trash-2" class="w-4 h-4"></i> 清空範例資料（從零開始）</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'little_vault_asset_journal_v1';
+    const PIN_KEY = 'little_vault_pin_hash_v1';
+
+    async function hashPin(pin) {
+      const enc = new TextEncoder().encode('lv_salt_' + pin);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function hasPin() {
+      return !!localStorage.getItem(PIN_KEY);
+    }
+
+    function updateLockButtonVisibility() {
+      const btn = document.getElementById('quickLockBtn');
+      if (!btn) return;
+      if (hasPin()) btn.classList.remove('hidden');
+      else btn.classList.add('hidden');
+    }
+
+    function checkLockOnStart() {
+      updateLockButtonVisibility();
+      if (hasPin() && sessionStorage.getItem('lv_unlocked') !== '1') {
+        const ls = document.getElementById('lockScreen');
+        ls.classList.remove('hidden');
+        ls.classList.add('flex');
+        setTimeout(() => document.getElementById('unlockInput')?.focus(), 50);
+      }
+    }
+
+    function lockNow() {
+      if (!hasPin()) return;
+      sessionStorage.removeItem('lv_unlocked');
+      document.getElementById('unlockInput').value = '';
+      document.getElementById('unlockError').classList.add('hidden');
+      const ls = document.getElementById('lockScreen');
+      ls.classList.remove('hidden');
+      ls.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    async function handleUnlock(e) {
+      e.preventDefault();
+      const val = document.getElementById('unlockInput').value;
+      const hashed = await hashPin(val);
+      if (hashed === localStorage.getItem(PIN_KEY)) {
+        sessionStorage.setItem('lv_unlocked', '1');
+        const ls = document.getElementById('lockScreen');
+        ls.classList.add('hidden');
+        ls.classList.remove('flex');
+        document.getElementById('unlockInput').value = '';
+        document.getElementById('unlockError').classList.add('hidden');
+      } else {
+        document.getElementById('unlockError').classList.remove('hidden');
+        document.getElementById('unlockInput').select();
+      }
+    }
+
+    function openPinModal() {
+      const enabled = hasPin();
+      document.getElementById('pinStatusText').textContent = enabled
+        ? '目前已啟用開啟密碼鎖。你可以輸入原密碼後更換新密碼，或直接關閉密碼鎖。'
+        : '目前尚未設定開啟密碼。設定後，每次重新打開「小金庫」都需要輸入密碼才能查看金額。';
+      document.getElementById('oldPinWrap').classList.toggle('hidden', !enabled);
+      document.getElementById('removePinBtn').classList.toggle('hidden', !enabled);
+      document.getElementById('newPinLabel').textContent = enabled ? '設定新密碼' : '設定開啟密碼（建議 4～6 位數字）';
+      document.getElementById('oldPinInput').value = '';
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('confirmPinInput').value = '';
+      document.getElementById('pinModalError').classList.add('hidden');
+      const m = document.getElementById('pinModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closePinModal() {
+      const m = document.getElementById('pinModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function handleSavePin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('pinModalError');
+      errEl.classList.add('hidden');
+
+      if (hasPin()) {
+        const oldVal = document.getElementById('oldPinInput').value;
+        if (!oldVal || (await hashPin(oldVal)) !== localStorage.getItem(PIN_KEY)) {
+          errEl.textContent = '目前密碼輸入不正確';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      const newVal = document.getElementById('newPinInput').value.trim();
+      const confirmVal = document.getElementById('confirmPinInput').value.trim();
+      if (newVal.length < 4) {
+        errEl.textContent = '密碼長度請至少 4 個字元';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (newVal !== confirmVal) {
+        errEl.textContent = '兩次輸入的新密碼不一致';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      localStorage.setItem(PIN_KEY, await hashPin(newVal));
+      sessionStorage.setItem('lv_unlocked', '1');
+      updateLockButtonVisibility();
+      closePinModal();
+      alert('開啟密碼已儲存！');
+    }
+
+    async function handleRemovePin() {
+      const errEl = document.getElementById('pinModalError');
+      const oldVal = document.getElementById('oldPinInput').value;
+      if (!oldVal || (await hashPin(oldVal)) !== localStorage.getItem(PIN_KEY)) {
+        errEl.textContent = '請先在上方輸入「目前密碼」才能關閉密碼鎖';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      localStorage.removeItem(PIN_KEY);
+      sessionStorage.removeItem('lv_unlocked');
+      updateLockButtonVisibility();
+      closePinModal();
+      alert('已關閉開啟密碼鎖');
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    const CURRENCY_META = {
+      TWD: { name: '新台幣', symbol: 'NT$', accent: 'from-sky-200/75 to-cyan-100/70', badge: 'bg-rose-100/90 text-sky-900' },
+      USD: { name: '美金', symbol: 'US$', accent: 'from-amber-200/75 to-orange-100/70', badge: 'bg-amber-100/90 text-amber-900' },
+      JPY: { name: '日圓', symbol: '¥', accent: 'from-emerald-200/75 to-teal-100/70', badge: 'bg-emerald-100/90 text-emerald-900' },
+      GOLD: { name: '黃金存摺', symbol: 'g', accent: 'from-yellow-200/75 to-amber-100/70', badge: 'bg-yellow-100/90 text-yellow-900' },
+      EUR: { name: '歐元', symbol: '€', accent: 'from-purple-200/60 to-pink-100/60', badge: 'bg-purple-100/90 text-purple-900' },
+      AUD: { name: '澳幣', symbol: 'A$', accent: 'from-orange-200/60 to-amber-100/60', badge: 'bg-orange-100/90 text-orange-900' },
+      CNY: { name: '人民幣', symbol: '¥', accent: 'from-red-200/60 to-rose-100/60', badge: 'bg-red-100/90 text-red-900' }
+    };
+
+    const DEFAULT_DATA = {
+      assets: [
+        {
+          id: 'a1', category: 'deposit', currency: 'TWD', name: '台新 Richart 活存',
+          history: [
+            { id: 'h1', date: '2026-09-30', amount: 350000, avgRate: null, note: '9月底總餘額' },
+            { id: 'h2', date: '2026-10-31', amount: 368000, avgRate: null, note: '10月底總餘額' },
+            { id: 'h3', date: '2026-11-24', amount: 385000, avgRate: null, note: '最新總餘額' }
+          ]
+        },
+        {
+          id: 'a2', category: 'deposit', currency: 'TWD', name: '兆豐銀行薪轉戶',
+          history: [
+            { id: 'h4', date: '2026-10-31', amount: 128000, avgRate: null, note: '10月底總餘額' },
+            { id: 'h5', date: '2026-11-20', amount: 142000, avgRate: null, note: '最新總餘額' }
+          ]
+        },
+        {
+          id: 'a3', category: 'invest', currency: 'TWD', name: '006208 富邦台50',
+          history: [
+            { id: 'h6', date: '2026-09-30', shares: 3100, cost: 282000, note: '9月底累積' },
+            { id: 'h7', date: '2026-11-16', shares: 3500, cost: 318500, note: '目前累積總股數與本金' }
+          ]
+        },
+        {
+          id: 'a4', category: 'policy', currency: 'TWD', name: '台幣利變型終身壽險',
+          history: [
+            { id: 'h8', date: '2026-10-15', paid: 240000, surrender: 236000, avgRate: null, note: '累積已繳總額' }
+          ]
+        },
+        {
+          id: 'a5', category: 'deposit', currency: 'USD', name: '玉山外幣數位帳戶',
+          history: [
+            { id: 'h9', date: '2026-09-30', amount: 6200, avgRate: 31.3, note: '9月底總餘額' },
+            { id: 'h10', date: '2026-11-18', amount: 6800, avgRate: 31.45, note: '最新總餘額' }
+          ]
+        },
+        {
+          id: 'a6', category: 'invest', currency: 'USD', name: 'VOO 標普500 ETF',
+          history: [
+            { id: 'h11', date: '2026-10-25', shares: 18, cost: 8460, note: '累積總股數與本金' }
+          ]
+        },
+        {
+          id: 'a7', category: 'policy', currency: 'USD', name: '美元儲蓄保單（6年期）',
+          history: [
+            { id: 'h12', date: '2026-08-10', paid: 12000, surrender: 11850, avgRate: 30.8, note: '累積已繳總額' }
+          ]
+        },
+        {
+          id: 'a8', category: 'deposit', currency: 'JPY', name: '台銀外幣帳戶（日圓）',
+          history: [
+            { id: 'h13', date: '2026-11-10', amount: 280000, avgRate: 0.214, note: '最新總餘額' }
+          ]
+        },
+        {
+          id: 'a9', category: 'gold', currency: 'GOLD', name: '臺灣銀行黃金存摺',
+          history: [
+            { id: 'h14', date: '2026-09-30', grams: 38.5, cost: 96800, note: '9月底累積' },
+            { id: 'h15', date: '2026-11-12', grams: 42.5, cost: 108200, note: '最新累積克數與成本' }
+          ]
+        }
+      ],
+      snapshots: [
+        {
+          month: '2026-09',
+          note: '9月底盤點封存',
+          totals: {
+            TWD: { holding: 718000, invest: 282000 },
+            USD: { holding: 18200, invest: 7980 },
+            JPY: { holding: 250000, invest: 0 },
+            GOLD: { holding: 38.5, invest: 96800 }
+          }
+        },
+        {
+          month: '2026-10',
+          note: '10月底盤點封存',
+          totals: {
+            TWD: { holding: 736000, invest: 302000 },
+            USD: { holding: 18200, invest: 8460 },
+            JPY: { holding: 280000, invest: 0 },
+            GOLD: { holding: 38.5, invest: 96800 }
+          }
+        }
+      ]
+    };
+
+    let state = {
+      data: loadData(),
+      route: 'home',
+      hideAmounts: false,
+      selectedChartUnit: 'TWD',
+      expandedHistoryIds: {},
+      chartInstance: null
+    };
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function prevMonthEndStr() {
+      const d = new Date();
+      const prevEnd = new Date(d.getFullYear(), d.getMonth(), 0);
+      return `${prevEnd.getFullYear()}-${String(prevEnd.getMonth() + 1).padStart(2, '0')}-${String(prevEnd.getDate()).padStart(2, '0')}`;
+    }
+
+    function setPrevMonthEndDate() {
+      document.getElementById('updateDate').value = prevMonthEndStr();
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+    }
+
+    function getSortedHistory(item) {
+      if (!Array.isArray(item.history) || item.history.length === 0) return [];
+      return [...item.history].sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getLatestEntry(item) {
+      const sorted = getSortedHistory(item);
+      return sorted[0] || {};
+    }
+
+    function fmtNum(val, decimals = 0) {
+      if (state.hideAmounts) return '••••••';
+      if (val === null || val === undefined || isNaN(val)) return '0';
+      return Number(val).toLocaleString('zh-TW', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function togglePrivacy() {
+      state.hideAmounts = !state.hideAmounts;
+      document.getElementById('privacyIcon').setAttribute('data-lucide', state.hideAmounts ? 'eye-off' : 'eye');
+      document.getElementById('privacyLabel').textContent = state.hideAmounts ? '顯示金額' : '隱藏金額';
+      render();
+    }
+
+    function navigateTo(route) {
+      state.route = route;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function toggleHistoryExpand(id) {
+      state.expandedHistoryIds[id] = !state.expandedHistoryIds[id];
+      render();
+    }
+
+    function computeUnitSummaries() {
+      const order = ['TWD', 'USD', 'JPY', 'EUR', 'AUD', 'CNY', 'GOLD'];
+      const map = {};
+
+      state.data.assets.forEach(item => {
+        const u = item.category === 'gold' ? 'GOLD' : item.currency;
+        if (!map[u]) {
+          map[u] = { unit: u, holding: 0, invest: 0, count: 0, latestDate: '' };
+        }
+        const latest = getLatestEntry(item);
+        map[u].count += 1;
+        if (latest.date && latest.date > map[u].latestDate) {
+          map[u].latestDate = latest.date;
+        }
+
+        if (item.category === 'deposit') {
+          map[u].holding += Number(latest.amount || 0);
+        } else if (item.category === 'policy') {
+          map[u].holding += Number(latest.paid || 0);
+        } else if (item.category === 'invest') {
+          map[u].invest += Number(latest.cost || 0);
+        } else if (item.category === 'gold') {
+          map[u].holding += Number(latest.grams || 0);
+          map[u].invest += Number(latest.cost || 0);
+        }
+      });
+
+      return Object.values(map)
+        .filter(s => s.count > 0 && (s.holding !== 0 || s.invest !== 0))
+        .sort((a, b) => {
+          const ia = order.indexOf(a.unit);
+          const ib = order.indexOf(b.unit);
+          if (ia === -1 && ib === -1) return a.unit.localeCompare(b.unit);
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        });
+    }
+
+    function render() {
+      const container = document.getElementById('mainView');
+      if (state.route === 'home') {
+        renderHome(container);
+      } else if (state.route.startsWith('detail:')) {
+        const unit = state.route.split(':')[1];
+        renderDetail(container, unit);
+      } else if (state.route === 'monthly') {
+        renderMonthly(container);
+      }
+      lucide.createIcons();
+    }
+
+    // 1. 首頁：乾淨總覽＋獨立入口
+    function renderHome(container) {
+      const summaries = computeUnitSummaries();
+      const latestSnap = [...state.data.snapshots].sort((a, b) => b.month.localeCompare(a.month))[0];
+
+      container.innerHTML = `
+        <section class="mb-6">
+          <div class="flex items-center justify-between mb-3.5 px-1">
+            <h2 class="text-sm font-bold tracking-wide text-stone-700 flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-4 h-4 text-sky-800"></i>
+              <span>資產與本金總覽（點擊卡片進入更新或查看日期紀錄）</span>
+            </h2>
+            <span class="text-xs text-stone-500">共 ${state.data.assets.length} 個項目</span>
+          </div>
+
+          ${summaries.length === 0 ? `
+            <div class="glass-card rounded-3xl p-8 text-center">
+              <p class="text-sm font-semibold text-stone-700 mb-1">目前還沒有任何有餘額或本金的資產紀錄</p>
+              <p class="text-xs text-stone-500 mb-4">沒有資料的幣別或黃金存摺已自動隱藏，按右上角「新增帳戶/標的」即可開始建立。</p>
+              <button onclick="openAddModal()" class="px-4 py-2 rounded-xl bg-sky-800 text-sky-50 text-xs font-semibold hover:bg-rose-800 transition">新增第一個帳戶/標的</button>
+            </div>
+          ` : `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${summaries.map(s => {
+              const meta = CURRENCY_META[s.unit] || { name: s.unit, symbol: s.unit, accent: 'from-rose-200/70 to-amber-100/60', badge: 'bg-rose-100 text-sky-900' };
+              const isGold = s.unit === 'GOLD';
+              return `
+                <div onclick="navigateTo('detail:${s.unit}')"
+                  class="glass-card glass-card-hover rounded-3xl p-5 cursor-pointer relative overflow-hidden group">
+                  <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-gradient-to-br ${meta.accent} opacity-75 blur-md group-hover:scale-110 transition"></div>
+
+                  <div class="relative flex items-center justify-between mb-3.5">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${meta.badge}">${s.unit === 'GOLD' ? 'GOLD · g' : s.unit}</span>
+                      <span class="font-bold text-stone-800 text-base">${meta.name}</span>
+                    </div>
+                    <span class="text-xs text-stone-500 flex items-center gap-1 group-hover:text-sky-900 transition">
+                      <span>${s.count} 筆明細</span>
+                      <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </span>
+                  </div>
+
+                  <div class="relative grid grid-cols-2 gap-3">
+                    <div class="bg-white/65 rounded-2xl p-3 border border-white/90">
+                      <div class="text-[11px] font-medium text-stone-500 mb-0.5">
+                        ${isGold ? '目前持有總克數' : '實質資產總水位'}
+                      </div>
+                      <div class="text-lg sm:text-xl font-bold text-stone-800 tracking-tight">
+                        ${isGold ? `${fmtNum(s.holding, 2)} <span class="text-xs font-semibold text-stone-500">g</span>` : `${meta.symbol} ${fmtNum(s.holding)}`}
+                      </div>
+                    </div>
+
+                    <div class="bg-white/65 rounded-2xl p-3 border border-white/90">
+                      <div class="text-[11px] font-medium text-stone-500 mb-0.5">
+                        ${isGold ? '累計投入總成本' : '投資投入總本金'}
+                      </div>
+                      <div class="text-lg sm:text-xl font-bold text-sky-900 tracking-tight">
+                        ${isGold ? `NT$ ${fmtNum(s.invest)}` : `${meta.symbol} ${fmtNum(s.invest)}`}
+                      </div>
+                    </div>
+                  </div>
+
+                  ${s.latestDate ? `
+                    <div class="relative mt-3 pt-2 border-t border-sky-100/80 flex items-center justify-between text-[11px] text-stone-500">
+                      <span>最近更新日期</span>
+                      <span class="font-medium text-stone-600">${s.latestDate}</span>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+          `}
+        </section>
+
+        <!-- 獨立入口：月底結算與資產變化 -->
+        <section>
+          <div onclick="navigateTo('monthly')"
+            class="glass-card glass-card-hover rounded-3xl p-5 sm:p-6 cursor-pointer flex items-center justify-between gap-4 border border-white/90">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-200/85 via-emerald-100/85 to-amber-100/85 flex items-center justify-center border border-white shadow-xs shrink-0">
+                <i data-lucide="calendar-check" class="w-6 h-6 text-sky-900/80"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base sm:text-lg font-bold text-stone-800">月底結算與資產變化</h3>
+                  <span class="pill-badge px-2 py-0.5 rounded-full text-[11px] font-semibold text-stone-600">
+                    已封存 ${state.data.snapshots.length} 期
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-0.5">
+                  ${latestSnap ? `最近一期紀錄：${latestSnap.month}（點擊查看各月增減比較與走勢圖）` : '尚未封存月底快照，點擊進入建立本月紀錄'}
+                </p>
+              </div>
+            </div>
+            <div class="w-9 h-9 rounded-full bg-white/85 flex items-center justify-center text-sky-900 shrink-0">
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    // 2. 獨立幣別 / 單位明細視圖
+    function renderDetail(container, unit) {
+      const meta = CURRENCY_META[unit] || { name: unit, symbol: unit, badge: 'bg-rose-100 text-sky-900' };
+      const isGold = unit === 'GOLD';
+      const items = state.data.assets.filter(a => (isGold ? a.category === 'gold' : a.currency === unit && a.category !== 'gold'));
+
+      const deposits = items.filter(i => i.category === 'deposit');
+      const invests = items.filter(i => i.category === 'invest');
+      const policies = items.filter(i => i.category === 'policy');
+      const golds = items.filter(i => i.category === 'gold');
+
+      const totalHolding = isGold
+        ? golds.reduce((sum, g) => sum + Number(getLatestEntry(g).grams || 0), 0)
+        : deposits.reduce((s, d) => s + Number(getLatestEntry(d).amount || 0), 0) + policies.reduce((s, p) => s + Number(getLatestEntry(p).paid || 0), 0);
+
+      const totalInvest = isGold
+        ? golds.reduce((sum, g) => sum + Number(getLatestEntry(g).cost || 0), 0)
+        : invests.reduce((s, i) => s + Number(getLatestEntry(i).cost || 0), 0);
+
+      container.innerHTML = `
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <button onclick="navigateTo('home')"
+            class="glass-card px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>返回小金庫首頁</span>
+          </button>
+
+          <button onclick="openAddModal('${unit}')"
+            class="bg-sky-800/90 hover:bg-sky-900 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5 shadow-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新增 ${meta.name} 帳戶/標的</span>
+          </button>
+        </div>
+
+        <!-- 該幣別頂部摘要卡片 -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6 mb-6">
+          <div class="flex items-center gap-2.5 mb-4">
+            <span class="px-3 py-1 rounded-xl text-xs font-bold ${meta.badge}">${isGold ? 'GOLD · 公克' : unit}</span>
+            <h2 class="text-xl font-bold text-stone-800">${meta.name} 帳戶與本金明細</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="bg-white/75 rounded-2xl p-4 border border-white">
+              <div class="text-xs font-medium text-stone-500 mb-1">${isGold ? '總持有公克數' : '實質資產總水位（存款＋保單已繳）'}</div>
+              <div class="text-2xl font-bold text-stone-800">
+                ${isGold ? `${fmtNum(totalHolding, 2)} g` : `${meta.symbol} ${fmtNum(totalHolding)}`}
+              </div>
+            </div>
+            <div class="bg-white/75 rounded-2xl p-4 border border-white">
+              <div class="text-xs font-medium text-stone-500 mb-1">${isGold ? '黃金存摺累計投入成本' : '投資部位投入總本金'}</div>
+              <div class="text-2xl font-bold text-sky-900">
+                ${isGold ? `NT$ ${fmtNum(totalInvest)}` : `${meta.symbol} ${fmtNum(totalInvest)}`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${items.length === 0 ? `
+          <div class="glass-card rounded-3xl p-10 text-center">
+            <p class="text-sm text-stone-600 mb-3">目前還沒有 ${meta.name} 的明細紀錄</p>
+            <button onclick="openAddModal('${unit}')" class="px-4 py-2 rounded-xl bg-sky-800 text-sky-50 text-xs font-semibold">立即新增第一筆</button>
+          </div>
+        ` : `
+          <div class="space-y-6">
+            ${deposits.length ? renderGroupSection('銀行存款帳戶', 'landmark', deposits, meta) : ''}
+            ${invests.length ? renderGroupSection('投資投入本金（只計成本）', 'trending-up', invests, meta) : ''}
+            ${policies.length ? renderGroupSection('保單與儲蓄險', 'shield-check', policies, meta) : ''}
+            ${golds.length ? renderGroupSection('黃金存摺明細', 'sparkles', golds, meta) : ''}
+          </div>
+        `}
+      `;
+    }
+
+    function renderGroupSection(title, icon, list, meta) {
+      return `
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-600 mb-2.5 px-1 flex items-center gap-1.5">
+            <i data-lucide="${icon}" class="w-3.5 h-3.5 text-teal-800"></i>
+            <span>${title}</span>
+          </h3>
+          <div class="space-y-3">
+            ${list.map(item => {
+              const history = getSortedHistory(item);
+              const latest = history[0] || {};
+              const isExpanded = !!state.expandedHistoryIds[item.id];
+
+              let mainValueHtml = '';
+              let subBadgesHtml = '';
+
+              if (item.category === 'deposit') {
+                mainValueHtml = `
+                  <div class="text-[11px] text-stone-500">最新總餘額</div>
+                  <div class="text-base sm:text-lg font-bold text-stone-800">${meta.symbol} ${fmtNum(latest.amount)}</div>
+                `;
+                subBadgesHtml = `
+                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
+                  ${latest.avgRate ? `<span class="pill-badge px-2 py-0.5 rounded-md">平均匯率：${latest.avgRate}</span>` : ''}
+                  ${latest.note ? `<span>${latest.note}</span>` : ''}
+                `;
+              } else if (item.category === 'invest') {
+                const avgCost = latest.shares > 0 ? (latest.cost / latest.shares) : 0;
+                mainValueHtml = `
+                  <div class="text-[11px] text-stone-500">投入總本金</div>
+                  <div class="text-base sm:text-lg font-bold text-sky-900">${meta.symbol} ${fmtNum(latest.cost)}</div>
+                `;
+                subBadgesHtml = `
+                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
+                  <span class="pill-badge px-2 py-0.5 rounded-md">累積 ${fmtNum(latest.shares, 2)} 股</span>
+                  <span class="pill-badge px-2 py-0.5 rounded-md">均價 ${meta.symbol} ${fmtNum(avgCost, 2)}</span>
+                  ${latest.note ? `<span>${latest.note}</span>` : ''}
+                `;
+              } else if (item.category === 'policy') {
+                mainValueHtml = `
+                  <div class="text-[11px] text-stone-500">累積已繳總額</div>
+                  <div class="text-base sm:text-lg font-bold text-stone-800">${meta.symbol} ${fmtNum(latest.paid)}</div>
+                `;
+                subBadgesHtml = `
+                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
+                  ${latest.surrender ? `<span class="pill-badge px-2 py-0.5 rounded-md">解約金：${meta.symbol} ${fmtNum(latest.surrender)}</span>` : ''}
+                  ${latest.avgRate ? `<span class="pill-badge px-2 py-0.5 rounded-md">平均匯率：${latest.avgRate}</span>` : ''}
+                  ${latest.note ? `<span>${latest.note}</span>` : ''}
+                `;
+              } else if (item.category === 'gold') {
+                const avgPerGram = latest.grams > 0 ? (latest.cost / latest.grams) : 0;
+                mainValueHtml = `
+                  <div class="text-[11px] text-stone-500">持有總重量</div>
+                  <div class="text-base sm:text-lg font-bold text-amber-900">${fmtNum(latest.grams, 2)} g</div>
+                `;
+                subBadgesHtml = `
+                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
+                  <span class="pill-badge px-2 py-0.5 rounded-md">每克均價：NT$ ${fmtNum(avgPerGram, 0)}</span>
+                  <span class="pill-badge px-2 py-0.5 rounded-md">累計成本：NT$ ${fmtNum(latest.cost)}</span>
+                  ${latest.note ? `<span>${latest.note}</span>` : ''}
+                `;
+              }
+
+              return `
+                <div class="glass-card rounded-2xl p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                      <div class="font-bold text-stone-800 text-sm sm:text-base">${item.name}</div>
+                      <div class="text-xs text-stone-500 mt-1 flex flex-wrap items-center gap-1.5">
+                        ${subBadgesHtml}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 shrink-0">
+                      <div class="text-right">${mainValueHtml}</div>
+
+                      <div class="flex items-center gap-1 border-l border-sky-200/70 pl-2.5">
+                        <button onclick="openUpdateModal('${item.id}')"
+                          class="px-2.5 py-1.5 rounded-xl bg-teal-700/90 hover:bg-teal-800 text-white text-xs font-semibold transition flex items-center gap-1 shadow-2xs">
+                          <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                          <span>更新總餘額</span>
+                        </button>
+                        <button onclick="deleteAsset('${item.id}')" title="刪除整個帳戶"
+                          class="p-1.5 rounded-xl hover:bg-sky-50 text-stone-400 hover:text-rose-600 transition">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 歷史更新日期足跡展開區 -->
+                  <div class="mt-3 pt-2.5 border-t border-sky-100/80">
+                    <button onclick="toggleHistoryExpand('${item.id}')"
+                      class="text-xs font-medium text-stone-500 hover:text-teal-800 flex items-center gap-1 transition">
+                      <i data-lucide="${isExpanded ? 'chevron-up' : 'history'}" class="w-3.5 h-3.5"></i>
+                      <span>${isExpanded ? '收合歷史日期紀錄' : `查看歷史日期紀錄（共 ${history.length} 筆）`}</span>
+                    </button>
+
+                    ${isExpanded ? `
+                      <div class="mt-2.5 space-y-1.5 pl-2 border-l-2 border-sky-200">
+                        ${history.map((h, idx) => `
+                          <div class="flex items-center justify-between gap-2 text-xs bg-white/75 px-3 py-2 rounded-xl">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="font-bold text-stone-700">${h.date}</span>
+                              ${idx === 0 ? `<span class="px-1.5 py-0.2 bg-rose-100 text-teal-800 rounded text-[10px] font-bold">最新</span>` : ''}
+                              <span class="font-semibold text-stone-800">${formatHistorySummary(item.category, h, meta)}</span>
+                              ${h.note ? `<span class="text-stone-500">· ${h.note}</span>` : ''}
+                            </div>
+                            ${history.length > 1 ? `
+                              <button onclick="deleteHistoryEntry('${item.id}', '${h.id}')" title="刪除此筆日期紀錄"
+                                class="text-stone-400 hover:text-rose-600 p-1">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                              </button>
+                            ` : ''}
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function formatHistorySummary(category, h, meta) {
+      if (category === 'deposit') {
+        return `總餘額 ${meta.symbol} ${fmtNum(h.amount)}${h.avgRate ? ` (均匯 ${h.avgRate})` : ''}`;
+      } else if (category === 'invest') {
+        return `累積 ${fmtNum(h.shares, 2)} 股 / 總本金 ${meta.symbol} ${fmtNum(h.cost)}`;
+      } else if (category === 'policy') {
+        return `累積已繳 ${meta.symbol} ${fmtNum(h.paid)}${h.surrender ? ` / 解約金 ${fmtNum(h.surrender)}` : ''}`;
+      } else if (category === 'gold') {
+        return `累積 ${fmtNum(h.grams, 2)} g / 總成本 NT$ ${fmtNum(h.cost)}`;
+      }
+      return '';
+    }
+
+    // 3. 獨立月底結算與資產變化比較頁面
+    function renderMonthly(container) {
+      const summaries = computeUnitSummaries();
+      const availableUnits = summaries.map(s => s.unit);
+      if (!availableUnits.includes(state.selectedChartUnit)) {
+        state.selectedChartUnit = availableUnits[0] || 'TWD';
+      }
+
+      const unit = state.selectedChartUnit;
+      const meta = CURRENCY_META[unit] || { name: unit, symbol: unit };
+      const isGold = unit === 'GOLD';
+
+      const now = new Date();
+      const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const sortedSnaps = [...state.data.snapshots].sort((a, b) => a.month.localeCompare(b.month));
+
+      container.innerHTML = `
+        <div class="mb-5 flex items-center justify-between">
+          <button onclick="navigateTo('home')"
+            class="glass-card px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>返回小金庫首頁</span>
+          </button>
+        </div>
+
+        <!-- 封存月底快照表單 -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6 mb-6">
+          <div class="flex items-center gap-2.5 mb-2">
+            <i data-lucide="camera" class="w-5 h-5 text-teal-800"></i>
+            <h2 class="text-lg font-bold text-stone-800">封存月底結算快照</h2>
+          </div>
+          <p class="text-xs text-stone-600 mb-4">
+            將目前各幣別的最新總餘額與投入總本金保存為指定月份的結算紀錄（若同月份已存在則會覆蓋更新）。
+          </p>
+
+          <form onsubmit="handleTakeSnapshot(event)" class="flex flex-col sm:flex-row gap-2.5">
+            <input type="month" id="snapMonth" value="${defaultMonth}" required
+              class="rounded-xl border border-sky-200/80 bg-white/90 px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+            <input type="text" id="snapNote" placeholder="本月財務小記（例如：11月底結算、年終入帳）"
+              class="flex-1 rounded-xl border border-sky-200/80 bg-white/90 px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+            <button type="submit"
+              class="bg-rose-900 hover:bg-rose-800 text-rose-50 px-5 py-2 rounded-xl text-sm font-semibold transition shrink-0 shadow-xs">
+              封存此月紀錄
+            </button>
+          </form>
+        </div>
+
+        <!-- 走勢圖與歷月增減比較 -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-stone-800">歷月成長曲線與月增減（MoM）</h3>
+              <p class="text-xs text-stone-500">切換不同幣別或單位檢視每月累積變化</p>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 bg-white/75 p-1 rounded-2xl border border-white">
+              ${availableUnits.map(u => `
+                <button onclick="selectChartUnit('${u}')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.selectedChartUnit === u ? 'bg-sky-800 text-sky-50 shadow-xs' : 'text-stone-600 hover:bg-white'}">
+                  ${u === 'GOLD' ? '黃金 (g)' : u}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white/80 rounded-2xl p-4 border border-white mb-6">
+            <div class="h-60">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 歷月數據比較表 -->
+          <div class="space-y-2.5">
+            ${[...sortedSnaps].reverse().map((snap, revIdx, arr) => {
+              const curr = snap.totals[unit] || { holding: 0, invest: 0 };
+              const prevSnap = arr[revIdx + 1];
+              const prev = prevSnap ? (prevSnap.totals[unit] || { holding: 0, invest: 0 }) : null;
+
+              const diffHolding = prev ? curr.holding - prev.holding : null;
+              const diffInvest = prev ? curr.invest - prev.invest : null;
+
+              return `
+                <div class="bg-white/80 rounded-2xl p-4 border border-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-stone-800 text-base">${snap.month}</span>
+                      ${snap.note ? `<span class="text-xs text-stone-500">· ${snap.note}</span>` : ''}
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-2 text-xs">
+                      <div>
+                        <span class="text-stone-500 block">${isGold ? '持有總克數' : '實質總水位'}</span>
+                        <span class="font-bold text-stone-800 text-sm">
+                          ${isGold ? `${fmtNum(curr.holding, 2)} g` : `${meta.symbol} ${fmtNum(curr.holding)}`}
+                        </span>
+                        ${diffHolding !== null ? renderDiffBadge(diffHolding, isGold ? 'g' : '', isGold ? 2 : 0) : ''}
+                      </div>
+                      <div>
+                        <span class="text-stone-500 block">${isGold ? '累計投入成本' : '投資總本金'}</span>
+                        <span class="font-bold text-sky-900 text-sm">
+                          ${isGold ? `NT$ ${fmtNum(curr.invest)}` : `${meta.symbol} ${fmtNum(curr.invest)}`}
+                        </span>
+                        ${diffInvest !== null ? renderDiffBadge(diffInvest, '', 0) : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button onclick="deleteSnapshot('${snap.month}')" title="刪除此月紀錄"
+                    class="self-end sm:self-center p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-sky-50 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      setTimeout(() => renderChart(sortedSnaps, unit), 0);
+    }
+
+    function renderDiffBadge(diff, suffix = '', decimals = 0) {
+      if (state.hideAmounts) return '';
+      if (diff === 0) return `<span class="ml-1 text-[11px] text-stone-400">(持平)</span>`;
+      const isPos = diff > 0;
+      const color = isPos ? 'text-teal-800 bg-emerald-100/85' : 'text-stone-600 bg-stone-200/80';
+      const sign = isPos ? '+' : '';
+      return `<span class="ml-1.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${color}">${sign}${fmtNum(diff, decimals)}${suffix}</span>`;
+    }
+
+    function selectChartUnit(u) {
+      state.selectedChartUnit = u;
+      render();
+    }
+
+    function renderChart(sortedSnaps, unit) {
+      const ctx = document.getElementById('trendChart');
+      if (!ctx) return;
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+      }
+
+      const isGold = unit === 'GOLD';
+      const labels = sortedSnaps.map(s => s.month);
+      const holdingSeries = sortedSnaps.map(s => (s.totals[unit]?.holding || 0));
+      const investSeries = sortedSnaps.map(s => (s.totals[unit]?.invest || 0));
+
+      state.chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: isGold ? '持有總克數 (g)' : '實質資產總水位',
+              data: holdingSeries,
+              borderColor: '#0369a1',
+              backgroundColor: 'rgba(3, 105, 161, 0.10)',
+              borderWidth: 2.5,
+              tension: 0.32,
+              fill: true,
+              pointRadius: 4,
+              pointBackgroundColor: '#0369a1'
+            },
+            {
+              label: isGold ? '累計投入成本 (TWD)' : '投資投入總本金',
+              data: investSeries,
+              borderColor: '#0d9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.08)',
+              borderWidth: 2.5,
+              borderDash: [5, 4],
+              tension: 0.32,
+              fill: false,
+              pointRadius: 4,
+              pointBackgroundColor: '#0d9488'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { font: { family: "'LXGW WenKai TC', 'Noto Sans TC', cursive, sans-serif", size: 12 }, usePointStyle: true }
+            },
+            tooltip: { enabled: !state.hideAmounts }
+          },
+          scales: {
+            y: {
+              ticks: { callback: v => state.hideAmounts ? '•••' : v.toLocaleString() },
+              grid: { color: 'rgba(96, 142, 160, 0.12)' }
+            },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function handleTakeSnapshot(e) {
+      e.preventDefault();
+      const month = document.getElementById('snapMonth').value;
+      const note = document.getElementById('snapNote').value.trim();
+      const summaries = computeUnitSummaries();
+      const totals = {};
+      summaries.forEach(s => {
+        totals[s.unit] = { holding: s.holding, invest: s.invest };
+      });
+
+      const idx = state.data.snapshots.findIndex(s => s.month === month);
+      if (idx >= 0) {
+        state.data.snapshots[idx] = { month, note, totals };
+      } else {
+        state.data.snapshots.push({ month, note, totals });
+      }
+      saveData();
+      document.getElementById('snapNote').value = '';
+      render();
+    }
+
+    function deleteSnapshot(month) {
+      state.data.snapshots = state.data.snapshots.filter(s => s.month !== month);
+      saveData();
+      render();
+    }
+
+    // 1. 新增帳戶 / 標的 Modal
+    function openAddModal(presetUnit = null) {
+      document.getElementById('assetForm').reset();
+      document.getElementById('assetDate').value = todayStr();
+
+      if (presetUnit === 'GOLD') {
+        document.getElementById('assetCategory').value = 'gold';
+      } else {
+        document.getElementById('assetCategory').value = 'deposit';
+        if (presetUnit && presetUnit !== 'GOLD') {
+          document.getElementById('assetCurrency').value = presetUnit;
+        }
+      }
+      updateCreateFormFields();
+      const modal = document.getElementById('assetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('assetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildValueInputsHTML(cat, prefix, defaults = {}) {
+      if (cat === 'deposit') {
+        return `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">最新總餘額</label>
+              <input type="number" step="any" id="${prefix}_amount" required value="${defaults.amount ?? ''}" placeholder="0"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">平均購入匯率（選填）</label>
+              <input type="number" step="any" id="${prefix}_avgRate" value="${defaults.avgRate ?? ''}" placeholder="例如：31.5"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+          </div>
+        `;
+      } else if (cat === 'invest') {
+        return `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累積持有總股數</label>
+              <input type="number" step="any" id="${prefix}_shares" required value="${defaults.shares ?? ''}" placeholder="例如：1000"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累計投入總本金</label>
+              <input type="number" step="any" id="${prefix}_cost" required value="${defaults.cost ?? ''}" placeholder="例如：95000"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+          </div>
+        `;
+      } else if (cat === 'policy') {
+        return `
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累積已繳總額</label>
+              <input type="number" step="any" id="${prefix}_paid" required value="${defaults.paid ?? ''}" placeholder="0"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">解約金（選填）</label>
+              <input type="number" step="any" id="${prefix}_surrender" value="${defaults.surrender ?? ''}" placeholder="0"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">平均匯率（選填）</label>
+              <input type="number" step="any" id="${prefix}_avgRate" value="${defaults.avgRate ?? ''}" placeholder="31.2"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+          </div>
+        `;
+      } else if (cat === 'gold') {
+        return `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累積持有總克數 (g)</label>
+              <input type="number" step="any" id="${prefix}_grams" required value="${defaults.grams ?? ''}" placeholder="例如：25.5"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累計投入總成本</label>
+              <input type="number" step="any" id="${prefix}_cost" required value="${defaults.cost ?? ''}" placeholder="例如：68000"
+                class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
+            </div>
+          </div>
+        `;
+      }
+      return '';
+    }
+
+    function readValueInputs(cat, prefix) {
+      const entry = {};
+      if (cat === 'deposit') {
+        entry.amount = Number(document.getElementById(`${prefix}_amount`).value || 0);
+        const r = document.getElementById(`${prefix}_avgRate`).value;
+        entry.avgRate = r ? Number(r) : null;
+      } else if (cat === 'invest') {
+        entry.shares = Number(document.getElementById(`${prefix}_shares`).value || 0);
+        entry.cost = Number(document.getElementById(`${prefix}_cost`).value || 0);
+      } else if (cat === 'policy') {
+        entry.paid = Number(document.getElementById(`${prefix}_paid`).value || 0);
+        const s = document.getElementById(`${prefix}_surrender`).value;
+        const r = document.getElementById(`${prefix}_avgRate`).value;
+        entry.surrender = s ? Number(s) : null;
+        entry.avgRate = r ? Number(r) : null;
+      } else if (cat === 'gold') {
+        entry.grams = Number(document.getElementById(`${prefix}_grams`).value || 0);
+        entry.cost = Number(document.getElementById(`${prefix}_cost`).value || 0);
+      }
+      return entry;
+    }
+
+    function updateCreateFormFields() {
+      const cat = document.getElementById('assetCategory').value;
+      document.getElementById('currencyFieldWrap').style.display = cat === 'gold' ? 'none' : 'block';
+      document.getElementById('dynamicCreateFields').innerHTML = buildValueInputsHTML(cat, 'c');
+    }
+
+    function handleCreateAsset(e) {
+      e.preventDefault();
+      const category = document.getElementById('assetCategory').value;
+      const currency = category === 'gold' ? 'GOLD' : document.getElementById('assetCurrency').value;
+      const name = document.getElementById('assetName').value.trim();
+      const date = document.getElementById('assetDate').value;
+      const note = document.getElementById('assetNote').value.trim();
+
+      const firstEntry = {
+        id: 'h_' + Date.now(),
+        date,
+        note,
+        ...readValueInputs(category, 'c')
+      };
+
+      state.data.assets.push({
+        id: 'item_' + Date.now(),
+        category,
+        currency,
+        name,
+        history: [firstEntry]
+      });
+
+      saveData();
+      closeAddModal();
+      render();
+    }
+
+    // 2. 帶日期更新總餘額 Modal
+    function openUpdateModal(assetId) {
+      const item = state.data.assets.find(a => a.id === assetId);
+      if (!item) return;
+      const latest = getLatestEntry(item);
+
+      document.getElementById('updateAssetId').value = item.id;
+      document.getElementById('updateModalTitle').textContent = `更新「${item.name}」總餘額`;
+      document.getElementById('updateModalSub').textContent = `目前最新紀錄日期為 ${latest.date || '無'}。可直接改日期補記上個月底數字。`;
+      document.getElementById('updateDate').value = todayStr();
+      document.getElementById('updateNote').value = '';
+      document.getElementById('dynamicUpdateFields').innerHTML = buildValueInputsHTML(item.category, 'u', latest);
+
+      const modal = document.getElementById('updateModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeUpdateModal() {
+      const modal = document.getElementById('updateModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSaveUpdate(e) {
+      e.preventDefault();
+      const assetId = document.getElementById('updateAssetId').value;
+      const item = state.data.assets.find(a => a.id === assetId);
+      if (!item) return;
+
+      const date = document.getElementById('updateDate').value;
+      const note = document.getElementById('updateNote').value.trim();
+      const newEntry = {
+        id: 'h_' + Date.now(),
+        date,
+        note,
+        ...readValueInputs(item.category, 'u')
+      };
+
+      const sameDayIdx = item.history.findIndex(h => h.date === date);
+      if (sameDayIdx >= 0) {
+        item.history[sameDayIdx] = newEntry;
+      } else {
+        item.history.push(newEntry);
+      }
+
+      state.expandedHistoryIds[item.id] = true;
+      saveData();
+      closeUpdateModal();
+      render();
+    }
+
+    function deleteHistoryEntry(assetId, historyId) {
+      const item = state.data.assets.find(a => a.id === assetId);
+      if (!item || item.history.length <= 1) return;
+      if (!confirm('確定要刪除這筆日期紀錄嗎？')) return;
+      item.history = item.history.filter(h => h.id !== historyId);
+      saveData();
+      render();
+    }
+
+    function deleteAsset(id) {
+      if (!confirm('確定要刪除整個帳戶與它的所有歷史紀錄嗎？')) return;
+      state.data.assets = state.data.assets.filter(a => a.id !== id);
+      saveData();
+      render();
+    }
+
+    // 備份與匯出
+    function openBackupModal() {
+      const m = document.getElementById('backupModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      const m = document.getElementById('backupModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `小金庫備份_${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.assets)) {
+            state.data = { assets: parsed.assets, snapshots: parsed.snapshots || [] };
+            saveData();
+            closeBackupModal();
+            navigateTo('home');
+            alert('備份匯入成功！');
+          } else {
+            alert('檔案格式不正確');
+          }
+        } catch (err) {
+          alert('無法讀取此 JSON 檔案');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm('確定要清空所有範例資料並從零開始記錄嗎？')) return;
+      state.data = { assets: [], snapshots: [] };
+      saveData();
+      closeBackupModal();
+      navigateTo('home');
+    }
+
+    render();
+    checkLockOnStart();
+  </script>
+</body>
+</html>

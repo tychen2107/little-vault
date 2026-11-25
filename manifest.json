@@ -1,0 +1,18 @@
+{
+  "name": "小金庫 — 個人資產與投資成本手帳",
+  "short_name": "小金庫",
+  "description": "原幣別總餘額、投入本金與隨手記日期足跡手帳",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef6f8",
+  "theme_color": "#d8edf6",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
