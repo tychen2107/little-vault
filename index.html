@@ -141,7 +141,7 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button type="button" id="removePinBtn" onclick="handleRemovePin()"
-            class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">
+            class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200/80 transition">
             關閉密碼鎖
           </button>
           <div class="flex gap-2 ml-auto">
@@ -400,7 +400,7 @@
       </p>
       <div class="space-y-2.5">
         <button onclick="exportJSON()"
-          class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-rose-50/90 hover:bg-rose-100/80 text-sky-900 text-sm font-medium transition border border-sky-200/60">
+          class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-sky-50/90 hover:bg-sky-100/80 text-sky-900 text-sm font-medium transition border border-sky-200/60">
           <span class="flex items-center gap-2"><i data-lucide="file-json" class="w-4 h-4"></i> 下載完整 JSON 備份檔</span>
           <i data-lucide="chevron-right" class="w-4 h-4"></i>
         </button>
@@ -559,7 +559,7 @@
     }
 
     const CURRENCY_META = {
-      TWD: { name: '新台幣', symbol: 'NT$', accent: 'from-sky-200/75 to-cyan-100/70', badge: 'bg-rose-100/90 text-sky-900' },
+      TWD: { name: '新台幣', symbol: 'NT$', accent: 'from-sky-200/75 to-cyan-100/70', badge: 'bg-sky-100/90 text-sky-900' },
       USD: { name: '美金', symbol: 'US$', accent: 'from-amber-200/75 to-orange-100/70', badge: 'bg-amber-100/90 text-amber-900' },
       JPY: { name: '日圓', symbol: '¥', accent: 'from-emerald-200/75 to-teal-100/70', badge: 'bg-emerald-100/90 text-emerald-900' },
       GOLD: { name: '黃金存摺', symbol: 'g', accent: 'from-yellow-200/75 to-amber-100/70', badge: 'bg-yellow-100/90 text-yellow-900' },
@@ -802,12 +802,12 @@
             <div class="glass-card rounded-3xl p-8 text-center">
               <p class="text-sm font-semibold text-stone-700 mb-1">目前還沒有任何有餘額或本金的資產紀錄</p>
               <p class="text-xs text-stone-500 mb-4">沒有資料的幣別或黃金存摺已自動隱藏，按右上角「新增帳戶/標的」即可開始建立。</p>
-              <button onclick="openAddModal()" class="px-4 py-2 rounded-xl bg-sky-800 text-sky-50 text-xs font-semibold hover:bg-rose-800 transition">新增第一個帳戶/標的</button>
+              <button onclick="openAddModal()" class="px-4 py-2 rounded-xl bg-sky-800 text-sky-50 text-xs font-semibold hover:bg-sky-900 transition">新增第一個帳戶/標的</button>
             </div>
           ` : `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             ${summaries.map(s => {
-              const meta = CURRENCY_META[s.unit] || { name: s.unit, symbol: s.unit, accent: 'from-rose-200/70 to-amber-100/60', badge: 'bg-rose-100 text-sky-900' };
+              const meta = CURRENCY_META[s.unit] || { name: s.unit, symbol: s.unit, accent: 'from-sky-200/70 to-emerald-100/60', badge: 'bg-sky-100 text-sky-900' };
               const isGold = s.unit === 'GOLD';
               return `
                 <div onclick="navigateTo('detail:${s.unit}')"
@@ -888,7 +888,7 @@
 
     // 2. 獨立幣別 / 單位明細視圖
     function renderDetail(container, unit) {
-      const meta = CURRENCY_META[unit] || { name: unit, symbol: unit, badge: 'bg-rose-100 text-sky-900' };
+      const meta = CURRENCY_META[unit] || { name: unit, symbol: unit, badge: 'bg-sky-100 text-sky-900' };
       const isGold = unit === 'GOLD';
       const items = state.data.assets.filter(a => (isGold ? a.category === 'gold' : a.currency === unit && a.category !== 'gold'));
 
@@ -1063,7 +1063,7 @@
                           <div class="flex items-center justify-between gap-2 text-xs bg-white/75 px-3 py-2 rounded-xl">
                             <div class="flex flex-wrap items-center gap-2">
                               <span class="font-bold text-stone-700">${h.date}</span>
-                              ${idx === 0 ? `<span class="px-1.5 py-0.2 bg-rose-100 text-teal-800 rounded text-[10px] font-bold">最新</span>` : ''}
+                              ${idx === 0 ? `<span class="px-1.5 py-0.2 bg-emerald-100 text-teal-800 rounded text-[10px] font-bold">最新</span>` : ''}
                               <span class="font-semibold text-stone-800">${formatHistorySummary(item.category, h, meta)}</span>
                               ${h.note ? `<span class="text-stone-500">· ${h.note}</span>` : ''}
                             </div>
@@ -1140,7 +1140,7 @@
             <input type="text" id="snapNote" placeholder="本月財務小記（例如：11月底結算、年終入帳）"
               class="flex-1 rounded-xl border border-sky-200/80 bg-white/90 px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
             <button type="submit"
-              class="bg-rose-900 hover:bg-rose-800 text-rose-50 px-5 py-2 rounded-xl text-sm font-semibold transition shrink-0 shadow-xs">
+              class="bg-sky-800/90 hover:bg-sky-900 text-sky-50 px-5 py-2 rounded-xl text-sm font-semibold transition shrink-0 shadow-xs">
               封存此月紀錄
             </button>
           </form>
@@ -1670,32 +1670,49 @@
       }
     }
 
-    async function pullFromCloudOnLogin(user, forceAsk = false) {
+    let manualLoginPending = false;
+
+    function normalizeVaultData(raw) {
+      return {
+        assets: Array.isArray(raw?.assets) ? raw.assets : [],
+        snapshots: Array.isArray(raw?.snapshots) ? raw.snapshots : []
+      };
+    }
+
+    function isSameVaultData(a, b) {
+      return JSON.stringify(normalizeVaultData(a)) === JSON.stringify(normalizeVaultData(b));
+    }
+
+    async function pullFromCloudOnLogin(user, allowConflictPrompt = false) {
       if (!user) return;
       setSyncStatus('檢查雲端...', true);
       try {
         const ref = doc(db, 'users', user.uid, 'vault', 'main');
         const snap = await getDoc(ref);
         if (snap.exists()) {
-          const cloudData = snap.data();
-          const hasLocalRaw = !!localStorage.getItem(STORAGE_KEY);
+          const rawCloud = snap.data();
+          const cloudData = normalizeVaultData(rawCloud);
+          const localRaw = localStorage.getItem(STORAGE_KEY);
+          let localData = null;
+          if (localRaw) {
+            try { localData = normalizeVaultData(JSON.parse(localRaw)); } catch (e) {}
+          }
 
-          if (forceAsk && hasLocalRaw) {
-            const useCloud = confirm('偵測到你的雲端帳號已有備份資料！\n\n按「確定」：載入雲端資料覆蓋目前畫面\n按「取消」：保留目前本機資料並上傳覆蓋雲端');
+          const hasDiff = localData !== null && !isSameVaultData(localData, cloudData);
+
+          if (allowConflictPrompt && hasDiff) {
+            const useCloud = confirm('偵測到你的雲端帳號已有備份資料，且與目前本機資料不同！\n\n按「確定」：載入雲端資料覆蓋目前畫面\n按「取消」：保留目前本機資料並上傳覆蓋雲端');
             if (!useCloud) {
               await pushToCloud(user, true);
               return;
             }
           }
 
-          state.data = {
-            assets: Array.isArray(cloudData.assets) ? cloudData.assets : [],
-            snapshots: Array.isArray(cloudData.snapshots) ? cloudData.snapshots : []
-          };
+          state.data = cloudData;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-          if (cloudData.updatedAt) {
-            localStorage.setItem('lv_last_cloud_sync', String(cloudData.updatedAt));
-            updateLastSyncTime(cloudData.updatedAt);
+          if (rawCloud.updatedAt) {
+            localStorage.setItem('lv_last_cloud_sync', String(rawCloud.updatedAt));
+            updateLastSyncTime(rawCloud.updatedAt);
           }
           render();
           setSyncStatus('已同步', false);
@@ -1736,6 +1753,8 @@
     window.signInWithGoogle = async () => {
       const errEl = document.getElementById('cloudAuthError');
       errEl.classList.add('hidden');
+      manualLoginPending = true;
+      sessionStorage.setItem('lv_manual_login', '1');
       try {
         await signInWithPopup(auth, provider);
       } catch (err) {
@@ -1744,10 +1763,14 @@
             await signInWithRedirect(auth, provider);
             return;
           } catch (e2) {
+            manualLoginPending = false;
+            sessionStorage.removeItem('lv_manual_login');
             errEl.textContent = '登入失敗：' + (e2.message || e2);
             errEl.classList.remove('hidden');
           }
         } else {
+          manualLoginPending = false;
+          sessionStorage.removeItem('lv_manual_login');
           errEl.textContent = '登入失敗：' + (err.message || err);
           errEl.classList.remove('hidden');
         }
@@ -1775,7 +1798,9 @@
     getRedirectResult(auth).catch(() => {});
 
     onAuthStateChanged(auth, async (user) => {
-      const isNewLogin = !currentUser && !!user;
+      const shouldPrompt = !!user && (manualLoginPending || sessionStorage.getItem('lv_manual_login') === '1');
+      manualLoginPending = false;
+      sessionStorage.removeItem('lv_manual_login');
       currentUser = user;
 
       const outView = document.getElementById('cloudLoggedOutView');
@@ -1808,7 +1833,7 @@
         const savedTs = localStorage.getItem('lv_last_cloud_sync');
         if (savedTs) updateLastSyncTime(Number(savedTs));
 
-        await pullFromCloudOnLogin(user, isNewLogin);
+        await pullFromCloudOnLogin(user, shouldPrompt);
       } else {
         outView.classList.remove('hidden');
         inView.classList.add('hidden');
