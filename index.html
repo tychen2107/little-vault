@@ -190,7 +190,7 @@
   <div id="app" class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
     <!-- 頂部標題列 -->
     <header class="flex flex-wrap items-center justify-between gap-3 mb-7">
-      <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('home')">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="backToVaultHome()">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-200 via-emerald-100 to-amber-100 flex items-center justify-center shadow-xs border border-white">
           <i data-lucide="piggy-bank" class="w-5 h-5 text-sky-900/85"></i>
         </div>
@@ -562,11 +562,25 @@
       render();
     }
 
-    function navigateTo(route) {
+    function showVaultPage(route) {
       state.route = route;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
       render();
     }
+
+    function navigateTo(route) {
+      if (route === state.route) return;
+      window.history.pushState({ vaultRoute: route }, '');
+      showVaultPage(route);
+    }
+
+    function backToVaultHome() {
+      if (state.route !== 'home') window.history.back();
+    }
+
+    window.addEventListener('popstate', event => {
+      showVaultPage(event.state?.vaultRoute ?? 'home');
+    });
 
     function toggleHistoryExpand(id) {
       state.expandedHistoryIds[id] = !state.expandedHistoryIds[id];
@@ -635,9 +649,9 @@
           <div class="flex items-center justify-between mb-3.5 px-1">
             <h2 class="text-sm font-bold tracking-wide text-stone-700 flex items-center gap-1.5">
               <i data-lucide="layers" class="w-4 h-4 text-sky-800"></i>
-              <span>資產與本金總覽（點擊卡片進入更新或查看日期紀錄）</span>
+              <span>資產與本金總覽</span>
             </h2>
-            <span class="text-xs text-stone-500">共 ${state.data.assets.length} 個項目</span>
+            <span class="text-xs text-stone-500 whitespace-nowrap">共 ${state.data.assets.length} 個項目</span>
           </div>
 
           ${summaries.length === 0 ? `
@@ -749,7 +763,7 @@
 
       container.innerHTML = `
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <button onclick="navigateTo('home')"
+          <button onclick="backToVaultHome()"
             class="glass-card px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>返回小金庫首頁</span>
@@ -824,7 +838,6 @@
                   <div class="text-base sm:text-lg font-bold text-stone-800">${meta.symbol} ${fmtNum(latest.amount, dec)}</div>
                 `;
                 subBadgesHtml = `
-                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
                   ${latest.avgRate ? `<span class="pill-badge px-2 py-0.5 rounded-md">平均匯率：${latest.avgRate}</span>` : ''}
                   ${latest.note ? `<span>${latest.note}</span>` : ''}
                 `;
@@ -835,7 +848,6 @@
                   <div class="text-base sm:text-lg font-bold text-sky-900">${meta.symbol} ${fmtNum(latest.cost, dec)}</div>
                 `;
                 subBadgesHtml = `
-                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
                   <span class="pill-badge px-2 py-0.5 rounded-md">累積 ${fmtNum(latest.shares, 2)} 股</span>
                   <span class="pill-badge px-2 py-0.5 rounded-md">均價 ${meta.symbol} ${fmtNum(avgCost, 2)}</span>
                   ${latest.note ? `<span>${latest.note}</span>` : ''}
@@ -846,7 +858,6 @@
                   <div class="text-base sm:text-lg font-bold text-stone-800">${meta.symbol} ${fmtNum(latest.paid, dec)}</div>
                 `;
                 subBadgesHtml = `
-                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
                   ${latest.surrender ? `<span class="pill-badge px-2 py-0.5 rounded-md">解約金：${meta.symbol} ${fmtNum(latest.surrender, dec)}</span>` : ''}
                   ${latest.avgRate ? `<span class="pill-badge px-2 py-0.5 rounded-md">平均匯率：${latest.avgRate}</span>` : ''}
                   ${latest.note ? `<span>${latest.note}</span>` : ''}
@@ -858,7 +869,6 @@
                   <div class="text-base sm:text-lg font-bold text-amber-900">${fmtNum(latest.grams, 2)} g</div>
                 `;
                 subBadgesHtml = `
-                  ${latest.date ? `<span class="pill-badge px-2 py-0.5 rounded-md text-stone-600">更新於 ${latest.date}</span>` : ''}
                   <span class="pill-badge px-2 py-0.5 rounded-md">每克均價：NT$ ${fmtNum(avgPerGram, 0)}</span>
                   <span class="pill-badge px-2 py-0.5 rounded-md">累計成本：NT$ ${fmtNum(latest.cost, 0)}</span>
                   ${latest.note ? `<span>${latest.note}</span>` : ''}
@@ -867,43 +877,23 @@
 
               return `
                 <div class="glass-card rounded-2xl p-4">
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex-1 min-w-0">
-                      <div class="font-bold text-stone-800 text-sm sm:text-base">${escapeAssetName(item.name)}</div>
-                      <div class="text-xs text-stone-500 mt-1 flex flex-wrap items-center gap-1.5">
-                        ${subBadgesHtml}
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-3 shrink-0">
-                      <div class="text-right">${mainValueHtml}</div>
-
-                      <div class="flex items-center gap-1 border-l border-sky-200/70 pl-2.5">
-                        <button onclick="openUpdateModal('${item.id}')"
-                          class="px-2.5 py-1.5 rounded-xl bg-teal-700/90 hover:bg-teal-800 text-white text-xs font-semibold transition flex items-center gap-1 shadow-2xs">
-                          <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-                          <span>更新總餘額</span>
-                        </button>
-                        <button onclick="openRenameAsset('${item.id}')" title="修改名稱" aria-label="修改名稱"
-                          class="p-2 rounded-xl hover:bg-sky-50 text-sky-800 transition">
-                          <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="deleteAsset('${item.id}')" title="刪除整個帳戶"
-                          class="p-1.5 rounded-xl hover:bg-sky-50 text-stone-400 hover:text-rose-600 transition">
-                          <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                      </div>
-                    </div>
+                  <div class="flex items-center gap-2">
+                    <div class="min-w-0 truncate font-bold text-stone-800 text-sm sm:text-base">${escapeAssetName(item.name)}</div>
+                    ${latest.date ? `<time class="pill-badge shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] text-stone-600">更新於 ${latest.date}</time>` : ''}
                   </div>
 
-                  <!-- 歷史更新日期足跡展開區 -->
-                  <div class="mt-3 pt-2.5 border-t border-sky-100/80">
-                    <button onclick="toggleHistoryExpand('${item.id}')"
-                      class="text-xs font-medium text-stone-500 hover:text-teal-800 flex items-center gap-1 transition">
-                      <i data-lucide="${isExpanded ? 'chevron-up' : 'history'}" class="w-3.5 h-3.5"></i>
-                      <span>${isExpanded ? '收合歷史日期紀錄' : `查看歷史日期紀錄（共 ${history.length} 筆）`}</span>
+                  <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>${mainValueHtml}</div>
+                    <button onclick="openUpdateModal('${item.id}')"
+                      class="ml-auto shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-xl bg-teal-700/90 hover:bg-teal-800 text-white text-xs font-semibold transition flex items-center gap-1 shadow-2xs">
+                      <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                      <span>更新總餘額</span>
                     </button>
+                  </div>
+                  <div class="text-xs text-stone-500 flex flex-wrap items-center gap-1.5 empty:hidden">${subBadgesHtml.trim()}</div>
 
+                  <!-- 歷史更新日期足跡展開區 -->
+                  <div class="mt-3 pt-2 border-t border-sky-100/80">
                     ${isExpanded ? `
                       <div class="mt-2.5 space-y-1.5 pl-2 border-l-2 border-sky-200">
                         ${history.map((h, idx) => `
@@ -924,6 +914,23 @@
                         `).join('')}
                       </div>
                     ` : ''}
+                    <div class="flex items-center justify-between gap-2">
+                      <button onclick="toggleHistoryExpand('${item.id}')"
+                        class="min-w-0 text-left text-xs font-medium text-stone-500 hover:text-teal-800 flex items-center gap-1 transition">
+                        <i data-lucide="${isExpanded ? 'chevron-up' : 'history'}" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span>${isExpanded ? '收合歷史日期紀錄' : `查看歷史日期紀錄（共 ${history.length} 筆）`}</span>
+                      </button>
+                      <div class="flex shrink-0 items-center gap-1">
+                        <button onclick="openRenameAsset('${item.id}')" title="修改名稱" aria-label="修改名稱"
+                          class="p-2 rounded-xl hover:bg-sky-50 text-sky-800 transition">
+                          <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteAsset('${item.id}')" title="刪除整個帳戶" aria-label="刪除整個帳戶"
+                          class="p-2 rounded-xl hover:bg-sky-50 text-stone-400 hover:text-rose-600 transition">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               `;
@@ -965,7 +972,7 @@
 
       container.innerHTML = `
         <div class="mb-5 flex items-center justify-between">
-          <button onclick="navigateTo('home')"
+          <button onclick="backToVaultHome()"
             class="glass-card px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>返回小金庫首頁</span>
@@ -1467,7 +1474,8 @@
             state.data = { assets: parsed.assets, snapshots: parsed.snapshots || [] };
             saveData();
             closeBackupModal();
-            navigateTo('home');
+            backToVaultHome();
+            if (state.route === 'home') render();
             alert('備份匯入成功！');
           } else {
             alert('檔案格式不正確');
@@ -1484,10 +1492,13 @@
       state.data = { assets: [], snapshots: [] };
       saveData();
       closeBackupModal();
-      navigateTo('home');
+      backToVaultHome();
+      if (state.route === 'home') render();
     }
 
-    render();
+    const initialVaultRoute = window.history.state?.vaultRoute ?? 'home';
+    window.history.replaceState({ vaultRoute: initialVaultRoute }, '');
+    showVaultPage(initialVaultRoute);
     updateLockButtonVisibility();
   </script>
 
