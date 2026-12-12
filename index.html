@@ -82,30 +82,62 @@
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(138, 184, 200, 0.45); border-radius: 9999px; }
+#privacyLock{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;background:linear-gradient(155deg,#e5f2f8 0%,#f7f5ec 58%,#fcf2d8 100%);padding:20px;overflow:auto}#privacyLock::backdrop{background:#f7f2e4}.privacy-inner{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}.privacy-inner h1,.privacy-inner h2,.privacy-inner p{margin:0}.privacy-inner h1{font-size:clamp(25px,6vw,34px)}.privacy-inner h2{color:#657f8e;font-size:1.45rem}.privacy-inner #privacyHint{color:#89786a;font-size:.95rem}.privacy-art{width:min(340px,85vw,51vh);height:auto;max-height:34vh;overflow:visible;margin:4px 0}.privacy-inner button{min-width:180px}.privacy-inner #privacyBio{display:flex;align-items:center;justify-content:center;gap:10px;width:min(270px,90%);padding:13px 18px;border:1px solid #b9cdd7;border-radius:18px;background:#dcebf3;color:#456677;box-shadow:0 3px 0 #c6d6dc66}.privacy-inner #privacyUsePin{border:0;background:transparent;color:#806c5b;text-decoration:underline;text-underline-offset:4px}#privacyPin{width:190px;text-align:center;letter-spacing:.65em;font-size:26px;border:1px solid #c5d4db;border-radius:16px;background:#fffdf8;padding-left:25px}#privacyError{color:#aa3842;font-size:.88rem}#privacyError:empty{display:none}#privacyCancel,#privacyRecover{border:0;background:transparent;font-size:.85rem;color:#89786a}html.privacy-conceal body > div, html.privacy-boot body > div{visibility:hidden}html.privacy-conceal body{background:#f5efe6}
+    .privacy-watercolor {position:relative; aspect-ratio:3/2; flex-shrink:0;}
+    .privacy-watercolor img {width:100%; height:100%; object-fit:contain; pointer-events:none;}
+    .privacy-stars {position:absolute; left:74%; top:34%; color:#e2ae4a; font-size:1.6rem; opacity:0; text-shadow:0 0 10px #fff;}
+    #privacyLock.privacy-opening img {animation:vault-lock-lift .28s ease-out both;}
+    #privacyLock.privacy-opening .privacy-stars {animation:vault-sparkle .34s ease-out both;}
+    #privacyLock.privacy-opening, #privacyLock.privacy-opening::backdrop {animation:vault-lock-fade .18s .24s ease-in both;}
+    #privacyLock.privacy-opening {pointer-events:none;}
+    @keyframes vault-lock-lift {to {transform:translateY(-5px) rotate(-3deg) scale(1.03);}}
+    @keyframes vault-sparkle {45% {opacity:1; transform:scale(1.3);} 100% {opacity:.5; transform:scale(.9);}}
+    @keyframes vault-lock-fade {to {opacity:0;}}
+    @media (prefers-reduced-motion:reduce) {
+      #privacyLock.privacy-opening, #privacyLock.privacy-opening::backdrop,
+      #privacyLock.privacy-opening img, #privacyLock.privacy-opening .privacy-stars {animation:none;}
+    }
+
+    #privacyLock {box-sizing:border-box; font:inherit; color:#405a65;}
+    #privacyLock [hidden] {display:none !important;}
+    #privacyLock h1 {font-weight:700; line-height:1.5; padding:0 .7em; background:linear-gradient(transparent 42%,#cddfe7 42%,#e2edf0 88%,transparent 88%); border-radius:45% 40% 35% 20%;}
+    #privacyLock h2 {font-weight:700;}
+    #unlockForm, #recoveryForm {display:grid; justify-items:center; gap:8px;}
+    #recoveryForm input {width:190px; border:1px solid #c5d4db; border-radius:14px; background:#fffdf8; text-align:center; padding:8px; font-size:1.05rem;}
+    #privacyLock #privacyPin {box-sizing:border-box; max-width:85vw; padding-block:8px;}
+    #unlockForm button, #recoveryForm button {min-width:0; padding:6px 24px; color:#526f80; background:#e7edf0; border-radius:14px;}
+    #privacyLock:focus-visible, #privacyLock button:focus-visible, #privacyLock input:focus-visible {outline:2px solid #526f80; outline-offset:3px;}
   </style>
+  <script>if (localStorage.getItem("little_vault_pin_hash_v1") || localStorage.getItem("little_vault_pin_v2")) document.documentElement.classList.add("privacy-boot");</script>
 </head>
 <body class="relative antialiased selection:bg-sky-200/60">
-  <!-- 啟動解鎖密碼遮罩 -->
-  <div id="lockScreen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
-    style="background: linear-gradient(165deg, #d8edf6 0%, #ebf6f4 45%, #f2f5e4 100%);">
-    <div class="glass-card bg-white/90 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-white">
-      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-sky-200 via-emerald-100 to-amber-100 flex items-center justify-center border border-white shadow-xs">
-        <i data-lucide="lock" class="w-6 h-6 text-sky-900"></i>
+  <dialog id="privacyLock" aria-labelledby="privacyTitle">
+    <div class="privacy-inner">
+      <h1>小金庫</h1>
+      <div class="privacy-art privacy-watercolor" aria-hidden="true">
+        <img src="./privacy-lock.png" alt="" width="1536" height="1024">
+        <span class="privacy-stars">✦</span>
       </div>
-      <h2 class="text-xl font-bold text-stone-800 mb-1">小金庫已上鎖</h2>
-      <p class="text-xs text-stone-500 mb-4">請輸入開啟密碼以檢視資產明細</p>
-
-      <form onsubmit="handleUnlock(event)" class="space-y-3">
-        <input type="password" inputmode="numeric" id="unlockInput" placeholder="請輸入密碼" autocomplete="off"
-          class="w-full text-center tracking-widest text-lg rounded-2xl border border-sky-200 bg-white px-4 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
-        <p id="unlockError" class="text-xs text-rose-600 hidden">密碼不正確，請再試一次</p>
-        <button type="submit"
-          class="w-full py-2.5 rounded-2xl bg-sky-800 hover:bg-sky-900 text-white text-sm font-semibold transition shadow-xs">
-          解鎖進入
-        </button>
+      <h2 id="privacyTitle">小金庫・休息中</h2>
+      <p id="privacyHint">請驗證身分以查看資產明細</p>
+      <button id="privacyBio" type="button" onclick="unlockWithDevice()" hidden><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 15a11 11 0 0 1 22 0M8 23c2-3 1-5 1-8a7 7 0 0 1 14 0c0 5-1 9-3 13M12 27c3-4 3-8 3-12a1 1 0 0 1 2 0c0 5 0 10-2 14M25 24l1-5M5 19l-1 4"/></svg><span>指紋／裝置驗證</span></button>
+      <button id="privacyUsePin" type="button" onclick="showPinForm(true)" hidden>使用 PIN 碼</button>
+      <form id="unlockForm" onsubmit="handleUnlock(event)" hidden>
+        <input id="privacyPin" type="password" aria-label="開啟密碼" autocomplete="off" required>
+        <button type="submit">解鎖</button>
       </form>
+      <button id="privacyRecover" type="button" onclick="recoverVaultPin()">忘記 PIN</button>
+      <form id="recoveryForm" onsubmit="resetVaultPin(event)" hidden>
+        <input id="recoveryPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"
+          autocomplete="off" aria-label="新 PIN" placeholder="新四位數 PIN" required>
+        <input id="recoveryConfirm" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"
+          autocomplete="off" aria-label="再次輸入新 PIN" placeholder="再次輸入新 PIN" required>
+        <button type="submit">儲存新 PIN</button>
+        <button type="button" onclick="cancelVaultRecovery()">取消</button>
+      </form>
+      <p id="privacyError" role="alert"></p>
     </div>
-  </div>
+  </dialog>
 
   <!-- 密碼鎖設定視窗 -->
   <div id="pinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
@@ -123,21 +155,22 @@
 
       <form onsubmit="handleSavePin(event)" class="space-y-3">
         <div id="oldPinWrap" class="hidden">
-          <label class="block text-xs font-semibold text-stone-600 mb-1">目前密碼</label>
-          <input type="password" inputmode="numeric" id="oldPinInput" placeholder="請輸入原本的密碼"
+          <label for="oldPinInput" class="block text-xs font-semibold text-stone-600 mb-1">目前密碼</label>
+          <input type="password" inputmode="numeric" id="oldPinInput" autocomplete="off" placeholder="請輸入原本的密碼"
             class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-600 mb-1" id="newPinLabel">設定新密碼（建議 4～6 位數字）</label>
-          <input type="password" inputmode="numeric" id="newPinInput" required placeholder="請輸入新密碼"
+          <label class="block text-xs font-semibold text-stone-600 mb-1" for="newPinInput" id="newPinLabel">設定四位數 PIN</label>
+          <input type="password" inputmode="numeric" id="newPinInput" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required placeholder="請輸入新密碼"
             class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-600 mb-1">再次確認新密碼</label>
-          <input type="password" inputmode="numeric" id="confirmPinInput" required placeholder="再輸入一次確認"
+          <label for="confirmPinInput" class="block text-xs font-semibold text-stone-600 mb-1">再次確認新密碼</label>
+          <input type="password" inputmode="numeric" id="confirmPinInput" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required placeholder="再輸入一次確認"
             class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800" />
         </div>
-        <p id="pinModalError" class="text-xs text-rose-600 hidden"></p>
+        <button id="deviceSetup" type="button" onclick="configureDevice()" hidden class="w-full rounded-xl bg-sky-100 px-3 py-2 text-sm text-sky-900"></button>
+        <p id="pinModalError" role="status" class="text-xs text-rose-600 hidden"></p>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button type="button" id="removePinBtn" onclick="handleRemovePin()"
@@ -206,6 +239,22 @@
     <!-- 主視圖容器 -->
     <main id="mainView"></main>
   </div>
+
+  <dialog id="renameAssetDialog" aria-labelledby="renameAssetTitle"
+    class="m-auto w-[min(90%,24rem)] rounded-3xl bg-white text-stone-800 p-5 shadow-xl backdrop:bg-stone-900/30">
+    <h2 id="renameAssetTitle" class="mb-3 text-lg font-bold">修改帳戶／標的名稱</h2>
+    <form onsubmit="handleRenameAsset(event)" class="space-y-3">
+      <input id="renameAssetId" type="hidden">
+      <label for="renameAssetName" class="block text-sm">新名稱</label>
+      <input id="renameAssetName" type="text" required
+        class="w-full rounded-xl border border-sky-200 px-3 py-2">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('renameAssetDialog').close()"
+          class="rounded-xl bg-stone-100 px-4 py-2 text-sm">取消</button>
+        <button type="submit" class="rounded-xl bg-sky-800 px-4 py-2 text-sm text-white">儲存</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- 1. 新增帳戶 / 標的視窗 -->
   <div id="assetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/30 backdrop-blur-xs p-4">
@@ -420,138 +469,9 @@
     </div>
   </div>
 
+  <script src="./privacy.js"></script>
   <script>
     const STORAGE_KEY = 'little_vault_asset_journal_v1';
-    const PIN_KEY = 'little_vault_pin_hash_v1';
-
-    async function hashPin(pin) {
-      const enc = new TextEncoder().encode('lv_salt_' + pin);
-      const buf = await crypto.subtle.digest('SHA-256', enc);
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    function hasPin() {
-      return !!localStorage.getItem(PIN_KEY);
-    }
-
-    function updateLockButtonVisibility() {
-      const btn = document.getElementById('quickLockBtn');
-      if (!btn) return;
-      if (hasPin()) btn.classList.remove('hidden');
-      else btn.classList.add('hidden');
-    }
-
-    function checkLockOnStart() {
-      updateLockButtonVisibility();
-      if (hasPin() && sessionStorage.getItem('lv_unlocked') !== '1') {
-        const ls = document.getElementById('lockScreen');
-        ls.classList.remove('hidden');
-        ls.classList.add('flex');
-        setTimeout(() => document.getElementById('unlockInput')?.focus(), 50);
-      }
-    }
-
-    function lockNow() {
-      if (!hasPin()) return;
-      sessionStorage.removeItem('lv_unlocked');
-      document.getElementById('unlockInput').value = '';
-      document.getElementById('unlockError').classList.add('hidden');
-      const ls = document.getElementById('lockScreen');
-      ls.classList.remove('hidden');
-      ls.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    async function handleUnlock(e) {
-      e.preventDefault();
-      const val = document.getElementById('unlockInput').value;
-      const hashed = await hashPin(val);
-      if (hashed === localStorage.getItem(PIN_KEY)) {
-        sessionStorage.setItem('lv_unlocked', '1');
-        const ls = document.getElementById('lockScreen');
-        ls.classList.add('hidden');
-        ls.classList.remove('flex');
-        document.getElementById('unlockInput').value = '';
-        document.getElementById('unlockError').classList.add('hidden');
-      } else {
-        document.getElementById('unlockError').classList.remove('hidden');
-        document.getElementById('unlockInput').select();
-      }
-    }
-
-    function openPinModal() {
-      const enabled = hasPin();
-      document.getElementById('pinStatusText').textContent = enabled
-        ? '目前已啟用開啟密碼鎖。你可以輸入原密碼後更換新密碼，或直接關閉密碼鎖。'
-        : '目前尚未設定開啟密碼。設定後，每次重新打開「小金庫」都需要輸入密碼才能查看金額。';
-      document.getElementById('oldPinWrap').classList.toggle('hidden', !enabled);
-      document.getElementById('removePinBtn').classList.toggle('hidden', !enabled);
-      document.getElementById('newPinLabel').textContent = enabled ? '設定新密碼' : '設定開啟密碼（建議 4～6 位數字）';
-      document.getElementById('oldPinInput').value = '';
-      document.getElementById('newPinInput').value = '';
-      document.getElementById('confirmPinInput').value = '';
-      document.getElementById('pinModalError').classList.add('hidden');
-      const m = document.getElementById('pinModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closePinModal() {
-      const m = document.getElementById('pinModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    async function handleSavePin(e) {
-      e.preventDefault();
-      const errEl = document.getElementById('pinModalError');
-      errEl.classList.add('hidden');
-
-      if (hasPin()) {
-        const oldVal = document.getElementById('oldPinInput').value;
-        if (!oldVal || (await hashPin(oldVal)) !== localStorage.getItem(PIN_KEY)) {
-          errEl.textContent = '目前密碼輸入不正確';
-          errEl.classList.remove('hidden');
-          return;
-        }
-      }
-
-      const newVal = document.getElementById('newPinInput').value.trim();
-      const confirmVal = document.getElementById('confirmPinInput').value.trim();
-      if (newVal.length < 4) {
-        errEl.textContent = '密碼長度請至少 4 個字元';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      if (newVal !== confirmVal) {
-        errEl.textContent = '兩次輸入的新密碼不一致';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      localStorage.setItem(PIN_KEY, await hashPin(newVal));
-      sessionStorage.setItem('lv_unlocked', '1');
-      updateLockButtonVisibility();
-      closePinModal();
-      alert('開啟密碼已儲存！');
-    }
-
-    async function handleRemovePin() {
-      const errEl = document.getElementById('pinModalError');
-      const oldVal = document.getElementById('oldPinInput').value;
-      if (!oldVal || (await hashPin(oldVal)) !== localStorage.getItem(PIN_KEY)) {
-        errEl.textContent = '請先在上方輸入「目前密碼」才能關閉密碼鎖';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      localStorage.removeItem(PIN_KEY);
-      sessionStorage.removeItem('lv_unlocked');
-      updateLockButtonVisibility();
-      closePinModal();
-      alert('已關閉開啟密碼鎖');
-    }
-
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -949,7 +869,7 @@
                 <div class="glass-card rounded-2xl p-4">
                   <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex-1 min-w-0">
-                      <div class="font-bold text-stone-800 text-sm sm:text-base">${item.name}</div>
+                      <div class="font-bold text-stone-800 text-sm sm:text-base">${escapeAssetName(item.name)}</div>
                       <div class="text-xs text-stone-500 mt-1 flex flex-wrap items-center gap-1.5">
                         ${subBadgesHtml}
                       </div>
@@ -963,6 +883,10 @@
                           class="px-2.5 py-1.5 rounded-xl bg-teal-700/90 hover:bg-teal-800 text-white text-xs font-semibold transition flex items-center gap-1 shadow-2xs">
                           <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
                           <span>更新總餘額</span>
+                        </button>
+                        <button onclick="openRenameAsset('${item.id}')" title="修改名稱" aria-label="修改名稱"
+                          class="p-2 rounded-xl hover:bg-sky-50 text-sky-800 transition">
+                          <i data-lucide="pencil" class="w-4 h-4"></i>
                         </button>
                         <button onclick="deleteAsset('${item.id}')" title="刪除整個帳戶"
                           class="p-1.5 rounded-xl hover:bg-sky-50 text-stone-400 hover:text-rose-600 transition">
@@ -1398,6 +1322,48 @@
       render();
     }
 
+    function escapeAssetName(name) {
+      const label = document.createElement('span');
+      label.textContent = name;
+      return label.innerHTML;
+    }
+
+    function openRenameAsset(assetId) {
+      const item = state.data.assets.find(asset => asset.id === assetId);
+      if (!item) return;
+      const dialog = document.getElementById('renameAssetDialog');
+      const field = document.getElementById('renameAssetName');
+      document.getElementById('renameAssetId').value = item.id;
+      field.value = item.name;
+      field.setCustomValidity('');
+      dialog.showModal();
+      field.select();
+    }
+
+    document.getElementById('renameAssetName').addEventListener('input', event => {
+      event.target.setCustomValidity('');
+    });
+
+    function handleRenameAsset(event) {
+      event.preventDefault();
+      const id = document.getElementById('renameAssetId').value;
+      const item = state.data.assets.find(asset => asset.id === id);
+      const dialog = document.getElementById('renameAssetDialog');
+      const field = document.getElementById('renameAssetName');
+      const name = field.value.trim();
+      if (!name) {
+        field.setCustomValidity('請輸入帳戶／標的名稱');
+        field.reportValidity();
+        return;
+      }
+      if (item && item.name !== name) {
+        item.name = name;
+        saveData();
+        render();
+      }
+      dialog.close();
+    }
+
     // 2. 帶日期更新總餘額 Modal
     function openUpdateModal(assetId) {
       const item = state.data.assets.find(a => a.id === assetId);
@@ -1522,12 +1488,12 @@
     }
 
     render();
-    checkLockOnStart();
+    updateLockButtonVisibility();
   </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1543,6 +1509,30 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
+
+    window.verifyVaultCloudAccount = async () => {
+      const user = auth.currentUser;
+      if (!user?.providerData.some(info => info.providerId === 'google.com')) {
+        throw { vaultMessage: '這個瀏覽器沒有已登入的小金庫 Google 帳號。已同步的資料可在其他裝置用同一帳號取回。' };
+      }
+      const recoveryProvider = new GoogleAuthProvider();
+      recoveryProvider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        const result = await reauthenticateWithPopup(user, recoveryProvider);
+        if (result.user.uid !== user.uid || auth.currentUser?.uid !== user.uid) {
+          throw { code: 'auth/user-mismatch' };
+        }
+        return () => auth.currentUser?.uid === user.uid;
+      } catch (error) {
+        if (error.code === 'auth/popup-blocked') {
+          throw { vaultMessage: '請允許此網站的彈出式視窗後再試一次。' };
+        }
+        if (error.code === 'auth/user-mismatch') {
+          throw { vaultMessage: '請選擇原本已登入小金庫的 Google 帳號。' };
+        }
+        throw error;
+      }
+    };
 
     let currentUser = null;
     let syncTimer = null;

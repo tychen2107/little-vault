@@ -1,9 +1,11 @@
-const CACHE_NAME = 'little-vault-pwa-v3';
+const CACHE_NAME = 'little-vault-pwa-v6';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.png'
+  './icon.png',
+  './privacy.js',
+  './privacy-lock.png'
 ];
 
 self.addEventListener('install', event => {
