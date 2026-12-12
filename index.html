@@ -240,6 +240,23 @@
     <main id="mainView"></main>
   </div>
 
+  <dialog id="vaultImport" aria-labelledby="vaultImportTitle"
+    class="m-auto w-[min(92%,32rem)] max-h-[85vh] overflow-auto rounded-3xl bg-white text-stone-800 p-5 shadow-xl backdrop:bg-stone-900/30">
+    <h2 id="vaultImportTitle" class="mb-3 text-lg font-bold">從其他帳本帶入</h2>
+    <label for="vaultImportDate" class="block text-sm">截至日期</label>
+    <input id="vaultImportDate" type="date" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button type="button" onclick="requestVaultSource('stocks')" class="rounded-xl bg-sky-100 px-3 py-2 text-sm">股股有錢賺</button>
+      <button type="button" onclick="requestVaultSource('fx')" class="rounded-xl bg-emerald-100 px-3 py-2 text-sm">亭有錢途</button>
+    </div>
+    <p id="vaultImportStatus" role="status" class="my-3 text-sm text-stone-600"></p>
+    <div id="vaultImportRows" class="space-y-2 text-sm"></div>
+    <div class="mt-4 flex justify-end gap-2">
+      <button type="button" onclick="document.getElementById('vaultImport').close()" class="rounded-xl bg-stone-100 px-4 py-2 text-sm">關閉</button>
+      <button id="vaultImportSave" type="button" onclick="saveVaultImport()" hidden class="rounded-xl bg-sky-800 px-4 py-2 text-sm text-white">確認帶入</button>
+    </div>
+  </dialog>
+
   <dialog id="renameAssetDialog" aria-labelledby="renameAssetTitle"
     class="m-auto w-[min(90%,24rem)] rounded-3xl bg-white text-stone-800 p-5 shadow-xl backdrop:bg-stone-900/30">
     <h2 id="renameAssetTitle" class="mb-3 text-lg font-bold">編輯帳戶／標的</h2>
@@ -431,6 +448,9 @@
         </div>
 
         <div class="space-y-2">
+          <button type="button" onclick="closeCloudModal(); openVaultImport()"
+            class="w-full rounded-xl bg-sky-100 px-4 py-2 text-sm font-semibold text-sky-900">從其他帳本帶入</button>
+
           <button onclick="manualUploadToCloud()"
             class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-teal-50/90 hover:bg-teal-100/80 text-teal-900 text-xs sm:text-sm font-semibold transition border border-teal-200/70">
             <span class="flex items-center gap-2"><i data-lucide="cloud-upload" class="w-4 h-4"></i> 立即上傳本機資料覆蓋雲端</span>
@@ -605,16 +625,17 @@
       render();
     }
 
-    function computeUnitSummaries() {
+    function computeUnitSummaries(asOf = null) {
       const order = ['TWD', 'USD', 'JPY', 'EUR', 'AUD', 'CNY', 'GOLD'];
-      const map = {};
+      const map = Object.create(null);
 
       state.data.assets.forEach(item => {
+        const latest = asOf ? getSortedHistory(item).find(entry => entry.date <= asOf) : getLatestEntry(item);
+        if (asOf && !latest) return;
         const u = item.category === 'gold' ? 'GOLD' : item.currency;
         if (!map[u]) {
           map[u] = { unit: u, holding: 0, invest: 0, count: 0, latestDate: '' };
         }
-        const latest = getLatestEntry(item);
         map[u].count += 1;
         if (latest.date && latest.date > map[u].latestDate) {
           map[u].latestDate = latest.date;
@@ -633,7 +654,7 @@
       });
 
       return Object.values(map)
-        .filter(s => s.count > 0 && (s.holding !== 0 || s.invest !== 0))
+        .filter(s => s.count > 0 && (asOf || s.holding !== 0 || s.invest !== 0))
         .sort((a, b) => {
           const ia = order.indexOf(a.unit);
           const ib = order.indexOf(b.unit);
@@ -861,14 +882,13 @@
                   ${latest.note && latest.note !== accountNote ? `<span>${escapeText(latest.note)}</span>` : ''}
                 `;
               } else if (item.category === 'invest') {
-                const avgCost = latest.shares > 0 ? (latest.cost / latest.shares) : 0;
                 mainValueHtml = `
                   <div class="text-[11px] text-stone-500">投入總本金</div>
                   <div class="text-base sm:text-lg font-bold text-sky-900">${meta.symbol} ${fmtNum(latest.cost, dec)}</div>
                 `;
                 subBadgesHtml = `
-                  <span class="pill-badge px-2 py-0.5 rounded-md">累積 ${fmtNum(latest.shares, 2)} 股</span>
-                  <span class="pill-badge px-2 py-0.5 rounded-md">均價 ${meta.symbol} ${fmtNum(avgCost, 2)}</span>
+                  ${hasRecordedShares(latest) ? `<span class="pill-badge px-2 py-0.5 rounded-md">累積 ${fmtNum(latest.shares, 2)} 股</span>` : ''}
+                  ${latest.shares > 0 ? `<span class="pill-badge px-2 py-0.5 rounded-md">均價 ${meta.symbol} ${fmtNum(latest.cost / latest.shares, 2)}</span>` : ''}
                   ${latest.note && latest.note !== accountNote ? `<span>${escapeText(latest.note)}</span>` : ''}
                 `;
               } else if (item.category === 'policy') {
@@ -922,6 +942,7 @@
                               <span class="font-bold text-stone-700">${h.date}</span>
                               ${idx === 0 ? `<span class="px-1.5 py-0.2 bg-emerald-100 text-teal-800 rounded text-[10px] font-bold">最新</span>` : ''}
                               <span class="font-semibold text-stone-800">${formatHistorySummary(item.category, h, meta, item.currency)}</span>
+                              ${sourceHistoryLabel(h) ? `<span class="text-stone-500">來源：${sourceHistoryLabel(h)}</span>` : ''}
                               ${h.note ? `<span class="text-stone-500">· ${escapeText(h.note)}</span>` : ''}
                             </div>
                             <div class="flex shrink-0 items-center gap-1">
@@ -967,12 +988,22 @@
       `;
     }
 
+    function hasRecordedShares(entry) {
+      return entry.shares != null && entry.shares !== '';
+    }
+
+    function sourceHistoryLabel(entry) {
+      if (entry.source?.app === 'stocks') return '股股有錢賺';
+      if (entry.source?.app === 'fx') return '亭有錢途';
+      return '';
+    }
+
     function formatHistorySummary(category, h, meta, currency) {
       const dec = getUnitDecimals(category === 'gold' ? 'GOLD' : currency);
       if (category === 'deposit') {
         return `總餘額 ${meta.symbol} ${fmtNum(h.amount, dec)}${h.avgRate ? ` (均匯 ${h.avgRate})` : ''}`;
       } else if (category === 'invest') {
-        return `累積 ${fmtNum(h.shares, 2)} 股 / 總本金 ${meta.symbol} ${fmtNum(h.cost, dec)}`;
+        return `${hasRecordedShares(h) ? `累積 ${fmtNum(h.shares, 2)} 股 / ` : ''}總本金 ${meta.symbol} ${fmtNum(h.cost, dec)}`;
       } else if (category === 'policy') {
         return `累積已繳 ${meta.symbol} ${fmtNum(h.paid, dec)}${h.surrender ? ` / 解約金 ${fmtNum(h.surrender, dec)}` : ''}`;
       } else if (category === 'gold') {
@@ -984,7 +1015,8 @@
     // 3. 獨立月底結算與資產變化比較頁面
     function renderMonthly(container) {
       const summaries = computeUnitSummaries();
-      const availableUnits = summaries.map(s => s.unit);
+      const archivedUnits = state.data.snapshots.flatMap(snap => Object.keys(snap.totals || {}));
+      const availableUnits = [...new Set([...summaries.map(s => s.unit), ...archivedUnits])];
       if (!availableUnits.includes(state.selectedChartUnit)) {
         state.selectedChartUnit = availableUnits[0] || 'TWD';
       }
@@ -1013,7 +1045,7 @@
             <h2 class="text-lg font-bold text-stone-800">封存月底結算快照</h2>
           </div>
           <p class="text-xs text-stone-600 mb-4">
-            將目前各幣別的最新總餘額與投入總本金保存為指定月份的結算紀錄（若同月份已存在則會覆蓋更新）。
+            按所選月份取月底當天或以前最近一筆。當月尚未結束時，取截至今天的紀錄。
           </p>
 
           <form onsubmit="handleTakeSnapshot(event)" class="flex flex-col sm:flex-row gap-2.5">
@@ -1067,7 +1099,8 @@
                   <div>
                     <div class="flex items-center gap-2">
                       <span class="font-bold text-stone-800 text-base">${snap.month}</span>
-                      ${snap.note ? `<span class="text-xs text-stone-500">· ${snap.note}</span>` : ''}
+                      ${snap.asOf ? `<span class="text-xs text-stone-500">截至 ${escapeText(snap.asOf)}</span>` : ''}
+                      ${snap.note ? `<span class="text-xs text-stone-500">· ${escapeText(snap.note)}</span>` : ''}
                     </div>
                     <div class="grid grid-cols-2 gap-4 mt-2 text-xs">
                       <div>
@@ -1178,11 +1211,30 @@
       });
     }
 
+    function vaultMonthEnd(month) {
+      if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return '';
+      const [year, number] = month.split('-').map(Number);
+      const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
+      return `${month}-${days}`;
+    }
+
     function handleTakeSnapshot(e) {
       e.preventDefault();
       const month = document.getElementById('snapMonth').value;
       const note = document.getElementById('snapNote').value.trim();
-      const summaries = computeUnitSummaries();
+      const today = todayStr();
+      const end = vaultMonthEnd(month);
+      if (!end || month > today.slice(0, 7)) return alert('請選擇本月或更早的月份。');
+      const asOf = end > today ? today : end;
+      const missing = state.data.assets.filter(item => !getSortedHistory(item).some(entry => entry.date <= asOf));
+      const summaries = computeUnitSummaries(asOf);
+      if (!summaries.length) {
+        const names = missing.map(item => item.name).join('、');
+        return alert(`查無截至 ${asOf} 的餘額紀錄${names ? '：' + names : '。'}請先補登。`);
+      }
+      if (missing.length && !confirm(
+        `下列帳戶查無截至 ${asOf} 的餘額：\n${missing.map(item => item.name).join('、')}\n\n要先封存其他帳戶嗎？`
+      )) return;
       const totals = {};
       summaries.forEach(s => {
         totals[s.unit] = { holding: s.holding, invest: s.invest };
@@ -1190,9 +1242,9 @@
 
       const idx = state.data.snapshots.findIndex(s => s.month === month);
       if (idx >= 0) {
-        state.data.snapshots[idx] = { month, note, totals };
+        state.data.snapshots[idx] = { month, asOf, note, totals };
       } else {
-        state.data.snapshots.push({ month, note, totals });
+        state.data.snapshots.push({ month, asOf, note, totals });
       }
       saveData();
       document.getElementById('snapNote').value = '';
@@ -1250,8 +1302,8 @@
         return `
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-stone-600 mb-1">累積持有總股數</label>
-              <input type="number" step="any" id="${prefix}_shares" required placeholder="例如：1000"
+              <label class="block text-xs font-semibold text-stone-600 mb-1">累積持有總股數（選填）</label>
+              <input type="number" step="any" id="${prefix}_shares" placeholder="例如：1000"
                 class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm" />
             </div>
             <div>
@@ -1307,7 +1359,8 @@
         const r = document.getElementById(`${prefix}_avgRate`).value;
         entry.avgRate = r ? Number(r) : null;
       } else if (cat === 'invest') {
-        entry.shares = Number(document.getElementById(`${prefix}_shares`).value || 0);
+        const shares = document.getElementById(`${prefix}_shares`).value;
+        entry.shares = shares === '' ? null : Number(shares);
         entry.cost = Number(document.getElementById(`${prefix}_cost`).value || 0);
       } else if (cat === 'policy') {
         entry.paid = Number(document.getElementById(`${prefix}_paid`).value || 0);
@@ -1571,6 +1624,7 @@
     updateLockButtonVisibility();
   </script>
 
+  <script src="./vault-import.js"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
@@ -1614,7 +1668,13 @@
       }
     };
 
+    window.vaultCloudIdentity = () => {
+      const user = auth.currentUser;
+      return user?.uid === hydratedVaultUid && user.providerData.some(info => info.providerId === 'google.com') ? user.uid : null;
+    };
+
     let currentUser = null;
+    let hydratedVaultUid = null;
     let syncTimer = null;
 
     function setSyncStatus(text, isBusy = false) {
@@ -1683,6 +1743,7 @@
       try {
         const ref = doc(db, 'users', user.uid, 'vault', 'main');
         const snap = await getDoc(ref);
+        if (auth.currentUser?.uid !== user.uid) return false;
         if (snap.exists()) {
           const rawCloud = snap.data();
           const cloudData = normalizeVaultData(rawCloud);
@@ -1698,7 +1759,7 @@
             const useCloud = confirm('偵測到你的雲端帳號已有備份資料，且與目前本機資料不同！\n\n按「確定」：載入雲端資料覆蓋目前畫面\n按「取消」：保留目前本機資料並上傳覆蓋雲端');
             if (!useCloud) {
               await pushToCloud(user, true);
-              return;
+              return auth.currentUser?.uid === user.uid;
             }
           }
 
@@ -1714,6 +1775,7 @@
           // 雲端尚無資料，自動把目前本機資料上傳建立第一份雲端備份
           await pushToCloud(user, true);
         }
+        return auth.currentUser?.uid === user.uid;
       } catch (err) {
         console.error('Cloud sync error:', err);
         setSyncStatus('讀取失敗', false);
@@ -1795,6 +1857,8 @@
       const shouldPrompt = !!user && (manualLoginPending || sessionStorage.getItem('lv_manual_login') === '1');
       manualLoginPending = false;
       sessionStorage.removeItem('lv_manual_login');
+      clearTimeout(syncTimer);
+      hydratedVaultUid = null;
       currentUser = user;
 
       const outView = document.getElementById('cloudLoggedOutView');
@@ -1827,7 +1891,9 @@
         const savedTs = localStorage.getItem('lv_last_cloud_sync');
         if (savedTs) updateLastSyncTime(Number(savedTs));
 
-        await pullFromCloudOnLogin(user, shouldPrompt);
+        if (await pullFromCloudOnLogin(user, shouldPrompt) && auth.currentUser?.uid === user.uid) {
+          hydratedVaultUid = user.uid;
+        }
       } else {
         outView.classList.remove('hidden');
         inView.classList.add('hidden');
