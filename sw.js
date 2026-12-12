@@ -1,4 +1,4 @@
-const CACHE_NAME = 'little-vault-pwa-v17';
+const CACHE_NAME = 'little-vault-pwa-v19';
 const ASSETS = [
   './',
   './index.html',

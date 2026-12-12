@@ -77,6 +77,7 @@ function lockNow() {
   if (!hasPin() || lockScreen.open) return;
   closePinModal();
   vaultElement('renameAssetDialog').close();
+  vaultElement('assetOrderDialog').close();
   vaultElement('vaultImport').close();
   vaultElement('historyNoteDialog').close();
   resetRecoveryForm();
