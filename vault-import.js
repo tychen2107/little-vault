@@ -102,7 +102,7 @@
           typeof row.name !== 'string' || row.name.length > 250 ||
           !/^[A-Z]{3,8}$/.test(row.currency) || row.currency === 'GOLD' ||
           (source === 'stocks' && row.currency !== 'TWD') ||
-          (source === 'funds' && row.currency !== 'USD') ||
+          (source === 'funds' && row.currency === 'TWD') ||
           (source === 'policies' && (row.currency === 'TWD' || row.id !== 'policy-total:' + row.currency ||
             !['active', 'ended', 'incomplete'].includes(row.status) ||
             (row.status === 'ended' && row.amount !== 0) ||
@@ -146,6 +146,12 @@
       entry.source?.app === source && entry.source.uid === uid && Array.isArray(entry.source.ids) ? entry.source.ids : []);
   }
 
+  function totalAccountName(source, row) {
+    if (source === 'policies') return row.name;
+    if (source === 'funds') return row.currency === 'USD' ? '美元基金合計' : `${row.currency} 基金合計`;
+    return row.currency + ' 合計';
+  }
+
   function drawRows(request) {
     const config = sources[request.source];
     const list = el('vaultImportRows');
@@ -168,7 +174,7 @@
         select.add(new Option('請選擇帳戶', ''));
         if (request.source !== 'policies') select.add(new Option('建立一個獨立帳戶', 'new:single'));
         if (['fx', 'funds', 'policies'].includes(request.source)) {
-          const title = request.source === 'funds' ? '美元基金合計' : request.source === 'policies' ? row.name : row.currency + ' 合計';
+          const title = totalAccountName(request.source, row);
           select.add(new Option(`建立新的「${title}」帳戶`, 'new:total'));
         }
         const candidates = state.data.assets.filter(item => item.currency === row.currency && item.category === config.category);
@@ -195,8 +201,7 @@
         throw new Error('目標帳戶已變更，請重新帶入。');
       }
       const key = item?.id ?? (select.value === 'new:total' ? `total:${row.currency}` : `single:${row.id}`);
-      const name = select.value !== 'new:total' || request.source === 'policies' ? row.name :
-        request.source === 'funds' ? '美元基金合計' : row.currency + ' 合計';
+      const name = select.value === 'new:total' ? totalAccountName(request.source, row) : row.name;
       if (!destinations.has(key)) destinations.set(key, { item, currency: row.currency, name, rows: [] });
       destinations.get(key).rows.push(row);
     }
