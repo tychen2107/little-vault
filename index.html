@@ -420,13 +420,15 @@
       <!-- 未登入狀態 -->
       <div id="cloudLoggedOutView" class="space-y-4">
         <p class="text-xs text-stone-600 leading-relaxed">
-          登入 Google 帳號後，你的「小金庫」資產紀錄與月底快照會自動加密備份到你的專屬 Firebase 雲端空間，換手機或平板登入都能即時同步。
+          登入 Google 後會載入該帳號的小金庫帳本。這台裝置原有的本機帳本可以由你選擇是否帶入。
         </p>
         <button onclick="signInWithGoogle()"
           class="w-full py-2.5 px-4 rounded-2xl bg-sky-800 hover:bg-sky-900 text-white text-sm font-semibold transition flex items-center justify-center gap-2 shadow-xs">
           <i data-lucide="log-in" class="w-4 h-4"></i>
           <span>使用 Google 帳號登入並同步</span>
         </button>
+        <button type="button" id="restoreVaultLegacy" onclick="restoreLegacyToGuest()" hidden
+          class="w-full rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">使用舊版本機帳本</button>
         <p id="cloudAuthError" class="text-xs text-rose-600 hidden leading-relaxed"></p>
       </div>
 
@@ -450,6 +452,9 @@
         <div class="space-y-2">
           <button type="button" onclick="closeCloudModal(); openVaultImport()"
             class="w-full rounded-xl bg-sky-100 px-4 py-2 text-sm font-semibold text-sky-900">從其他帳本帶入</button>
+
+          <button type="button" id="adoptVaultGuest" onclick="adoptGuestVault()" hidden
+            class="w-full rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">帶入這台裝置的本機帳本</button>
 
           <button onclick="manualUploadToCloud()"
             class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-teal-50/90 hover:bg-teal-100/80 text-teal-900 text-xs sm:text-sm font-semibold transition border border-teal-200/70">
@@ -509,7 +514,10 @@
 
   <script src="./privacy.js"></script>
   <script>
-    const STORAGE_KEY = 'little_vault_asset_journal_v1';
+    const LEGACY_VAULT_KEY = 'little_vault_asset_journal_v1';
+    const vaultStorageKey = uid => uid ? `little_vault_account_v2:${uid}` : 'little_vault_guest_v2';
+    let activeVaultUid = null;
+    let vaultScopeVersion = 0;
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -555,19 +563,37 @@
       document.getElementById('updateDate').value = prevMonthEndStr();
     }
 
-    function loadData() {
+    function readVaultLocal(uid) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(vaultStorageKey(uid));
         if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      } catch (error) {
+        console.error('無法讀取本機帳本', error);
+      }
+      return { data: structuredClone(DEFAULT_DATA), base: null, pending: false };
+    }
+
+    function readVaultLegacy() {
+      try {
+        const raw = localStorage.getItem(LEGACY_VAULT_KEY);
+        return raw ? JSON.parse(raw) : structuredClone(DEFAULT_DATA);
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function loadData() {
+      return readVaultLocal(activeVaultUid).data;
+    }
+
+    function writeVaultLocal(uid, record) {
+      localStorage.setItem(vaultStorageKey(uid), JSON.stringify(record));
     }
 
     function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-      if (window.scheduleCloudSync) {
-        window.scheduleCloudSync();
-      }
+      const previous = readVaultLocal(activeVaultUid);
+      writeVaultLocal(activeVaultUid, { data: state.data, base: previous.base, pending: Boolean(activeVaultUid) });
+      window.scheduleCloudSync?.();
     }
 
     function getSortedHistory(item) {
@@ -1589,7 +1615,9 @@
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
+      const originalScope = vaultScopeVersion;
       reader.onload = ev => {
+        if (originalScope !== vaultScopeVersion) return alert('帳本已切換，請重新匯入備份。');
         try {
           const parsed = JSON.parse(ev.target.result);
           if (parsed && Array.isArray(parsed.assets)) {
@@ -1628,7 +1656,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+    import { getFirestore, doc, getDocFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAx6o-ShErgtyJF2Dtrm_ZVfY4JyUOowqI",
@@ -1676,6 +1704,14 @@
     let currentUser = null;
     let hydratedVaultUid = null;
     let syncTimer = null;
+    let activeWrite = null;
+    let activeRead = null;
+    let conflict = false;
+    let readReady = false;
+
+    const isActiveVault = (uid, scope) => uid === activeVaultUid && uid === currentUser?.uid &&
+      uid === auth.currentUser?.uid && scope === vaultScopeVersion;
+    const hasVaultData = data => Boolean(data?.assets?.length || data?.snapshots?.length);
 
     function setSyncStatus(text, isBusy = false) {
       const badge = document.getElementById('cloudSyncBadge');
@@ -1687,7 +1723,7 @@
           : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-teal-800 shrink-0';
       }
       if (label && currentUser) {
-        label.textContent = isBusy ? '同步中...' : '已雲端同步';
+        label.textContent = text;
       }
     }
 
@@ -1702,30 +1738,6 @@
       el.textContent = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
-    async function pushToCloud(user, silent = true) {
-      if (!user) return;
-      setSyncStatus('同步中...', true);
-      try {
-        const now = Date.now();
-        const ref = doc(db, 'users', user.uid, 'vault', 'main');
-        await setDoc(ref, {
-          assets: state.data.assets || [],
-          snapshots: state.data.snapshots || [],
-          updatedAt: now
-        });
-        localStorage.setItem('lv_last_cloud_sync', String(now));
-        updateLastSyncTime(now);
-        setSyncStatus('已同步', false);
-        if (!silent) alert('已成功將本機資料上傳並備份至雲端！');
-      } catch (err) {
-        console.error('Cloud upload error:', err);
-        setSyncStatus('同步失敗', false);
-        if (!silent) alert('雲端上傳失敗：' + (err.message || err));
-      }
-    }
-
-    let manualLoginPending = false;
-
     function normalizeVaultData(raw) {
       return {
         assets: Array.isArray(raw?.assets) ? raw.assets : [],
@@ -1733,65 +1745,146 @@
       };
     }
 
-    function isSameVaultData(a, b) {
-      return JSON.stringify(normalizeVaultData(a)) === JSON.stringify(normalizeVaultData(b));
+    async function pushToCloud(uid, scope, { explicit = false, replaceBase } = {}) {
+      if (!isActiveVault(uid, scope) || !readReady || activeWrite || activeRead || (conflict && !explicit)) return false;
+      const local = readVaultLocal(uid);
+      if (!local.pending && !explicit) return false;
+      const data = normalizeVaultData(local.data);
+      const payload = JSON.stringify(data);
+      const write = { uid, scope };
+      activeWrite = write;
+      setSyncStatus('同步中…', true);
+      try {
+        const ref = doc(db, 'users', uid, 'vault', 'main');
+        const base = await runTransaction(db, async tx => {
+          if (!isActiveVault(uid, scope)) throw new Error('scope');
+          const remote = await tx.get(ref);
+          if (!isActiveVault(uid, scope)) throw new Error('scope');
+          const remoteBase = remote.exists() ? Number(remote.data().updatedAt) || 0 : null;
+          if (remoteBase !== (explicit ? replaceBase : local.base)) throw new Error('conflict');
+          const updatedAt = Math.max(Date.now(), (remoteBase ?? 0) + 1);
+          tx.set(ref, { ...data, updatedAt });
+          return updatedAt;
+        });
+        if (!isActiveVault(uid, scope)) return false;
+        const latest = readVaultLocal(uid);
+        const pending = JSON.stringify(normalizeVaultData(latest.data)) !== payload;
+        writeVaultLocal(uid, { ...latest, base, pending });
+        conflict = false;
+        updateLastSyncTime(base);
+        setSyncStatus(pending ? '有新修改待同步' : '已同步');
+        return true;
+      } catch (error) {
+        if (!isActiveVault(uid, scope)) return false;
+        if (error.message === 'conflict') {
+          conflict = true;
+          setSyncStatus('雲端已有其他修改');
+        } else {
+          console.error('小金庫同步失敗', error);
+          setSyncStatus('同步失敗，已保留本機資料');
+        }
+        return false;
+      } finally {
+        if (activeWrite === write) activeWrite = null;
+        if (isActiveVault(uid, scope) && !conflict && readVaultLocal(uid).pending &&
+            JSON.stringify(normalizeVaultData(readVaultLocal(uid).data)) !== payload) {
+          window.scheduleCloudSync();
+        }
+      }
     }
 
-    async function pullFromCloudOnLogin(user, allowConflictPrompt = false) {
-      if (!user) return;
-      setSyncStatus('檢查雲端...', true);
+    async function pullFromCloud(uid, scope, { discard = false } = {}) {
+      if (!isActiveVault(uid, scope) || activeWrite || activeRead) return false;
+      const read = { uid, scope };
+      activeRead = read;
+      readReady = false;
+      const initial = readVaultLocal(uid);
+      setSyncStatus('檢查雲端…', true);
       try {
-        const ref = doc(db, 'users', user.uid, 'vault', 'main');
-        const snap = await getDoc(ref);
-        if (auth.currentUser?.uid !== user.uid) return false;
-        if (snap.exists()) {
-          const rawCloud = snap.data();
-          const cloudData = normalizeVaultData(rawCloud);
-          const localRaw = localStorage.getItem(STORAGE_KEY);
-          let localData = null;
-          if (localRaw) {
-            try { localData = normalizeVaultData(JSON.parse(localRaw)); } catch (e) {}
-          }
-
-          const hasDiff = localData !== null && !isSameVaultData(localData, cloudData);
-
-          if (allowConflictPrompt && hasDiff) {
-            const useCloud = confirm('偵測到你的雲端帳號已有備份資料，且與目前本機資料不同！\n\n按「確定」：載入雲端資料覆蓋目前畫面\n按「取消」：保留目前本機資料並上傳覆蓋雲端');
-            if (!useCloud) {
-              await pushToCloud(user, true);
-              return auth.currentUser?.uid === user.uid;
-            }
-          }
-
-          state.data = cloudData;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-          if (rawCloud.updatedAt) {
-            localStorage.setItem('lv_last_cloud_sync', String(rawCloud.updatedAt));
-            updateLastSyncTime(rawCloud.updatedAt);
-          }
-          render();
-          setSyncStatus('已同步', false);
-        } else {
-          // 雲端尚無資料，自動把目前本機資料上傳建立第一份雲端備份
-          await pushToCloud(user, true);
+        const ref = doc(db, 'users', uid, 'vault', 'main');
+        const snapshot = await getDocFromServer(ref);
+        if (!isActiveVault(uid, scope)) return false;
+        const local = readVaultLocal(uid);
+        const remote = snapshot.exists() ? snapshot.data() : null;
+        const base = remote ? Number(remote.updatedAt) || 0 : null;
+        readReady = true;
+        hydratedVaultUid = uid;
+        if (discard && JSON.stringify(local) !== JSON.stringify(initial)) {
+          setSyncStatus('本機有新修改，請再確認一次');
+          return false;
         }
-        return auth.currentUser?.uid === user.uid;
-      } catch (err) {
-        console.error('Cloud sync error:', err);
-        setSyncStatus('讀取失敗', false);
+        const sameAsCloud = remote && JSON.stringify(normalizeVaultData(remote)) === JSON.stringify(normalizeVaultData(local.data));
+        if (!discard && local.pending && !sameAsCloud) {
+          conflict = base !== local.base;
+          setSyncStatus(conflict ? '雲端已有其他修改' : '有本機修改待同步');
+          return !conflict;
+        }
+        conflict = false;
+        if (remote) {
+          const data = normalizeVaultData(remote);
+          writeVaultLocal(uid, { data, base, pending: false });
+          state.data = data;
+          render();
+        } else if (hasVaultData(local.data)) {
+          conflict = true;
+          setSyncStatus('雲端尚無備份，本機資料已保留');
+          return false;
+        }
+        updateLastSyncTime(base);
+        setSyncStatus(remote ? '已同步' : '雲端帳本尚無紀錄');
+        return true;
+      } catch (error) {
+        if (isActiveVault(uid, scope)) {
+          console.error('小金庫雲端讀取失敗', error);
+          setSyncStatus('讀取失敗，已保留本機資料');
+        }
+        return false;
+      } finally {
+        if (activeRead === read) activeRead = null;
+        if (isActiveVault(uid, scope) && readReady && !conflict && readVaultLocal(uid).pending) {
+          window.scheduleCloudSync();
+        }
       }
     }
 
     window.scheduleCloudSync = () => {
-      if (!currentUser) return;
+      const uid = activeVaultUid;
+      const scope = vaultScopeVersion;
+      if (!uid || !isActiveVault(uid, scope) || !readReady || conflict) return;
       clearTimeout(syncTimer);
-      setSyncStatus('準備同步...', true);
-      syncTimer = setTimeout(() => {
-        pushToCloud(currentUser, true);
-      }, 800);
+      syncTimer = setTimeout(() => pushToCloud(uid, scope), 800);
+    };
+
+    window.addEventListener('online', () => {
+      if (activeVaultUid && !readReady) pullFromCloud(activeVaultUid, vaultScopeVersion);
+      else window.scheduleCloudSync();
+    });
+
+    function transferableGuestVault() {
+      const guest = readVaultLocal(null).data;
+      return hasVaultData(guest) ? guest : readVaultLegacy();
+    }
+
+    function refreshGuestActions() {
+      document.getElementById('restoreVaultLegacy').hidden = Boolean(activeVaultUid) ||
+        hasVaultData(readVaultLocal(null).data) || !hasVaultData(readVaultLegacy());
+      document.getElementById('adoptVaultGuest').hidden = !activeVaultUid || !readReady || conflict ||
+        hasVaultData(state.data) || !hasVaultData(transferableGuestVault());
+    }
+
+    window.restoreLegacyToGuest = () => {
+      if (auth.currentUser || activeVaultUid || hasVaultData(state.data)) return;
+      const legacy = readVaultLegacy();
+      if (!hasVaultData(legacy) || !confirm('要將舊版本機帳本複製到此裝置的未登入帳本嗎？')) return;
+      if (auth.currentUser || activeVaultUid) return;
+      state.data = legacy;
+      saveData();
+      refreshGuestActions();
+      render();
     };
 
     window.openCloudModal = () => {
+      refreshGuestActions();
       const errEl = document.getElementById('cloudAuthError');
       if (errEl) errEl.classList.add('hidden');
       const m = document.getElementById('cloudModal');
@@ -1809,8 +1902,6 @@
     window.signInWithGoogle = async () => {
       const errEl = document.getElementById('cloudAuthError');
       errEl.classList.add('hidden');
-      manualLoginPending = true;
-      sessionStorage.setItem('lv_manual_login', '1');
       try {
         await signInWithPopup(auth, provider);
       } catch (err) {
@@ -1819,14 +1910,10 @@
             await signInWithRedirect(auth, provider);
             return;
           } catch (e2) {
-            manualLoginPending = false;
-            sessionStorage.removeItem('lv_manual_login');
             errEl.textContent = '登入失敗：' + (e2.message || e2);
             errEl.classList.remove('hidden');
           }
         } else {
-          manualLoginPending = false;
-          sessionStorage.removeItem('lv_manual_login');
           errEl.textContent = '登入失敗：' + (err.message || err);
           errEl.classList.remove('hidden');
         }
@@ -1839,27 +1926,70 @@
       closeCloudModal();
     };
 
+    window.adoptGuestVault = () => {
+      const user = currentUser;
+      const scope = vaultScopeVersion;
+      if (!user || !isActiveVault(user.uid, scope) || !readReady || conflict) return;
+      const guest = transferableGuestVault();
+      if (!hasVaultData(guest) || hasVaultData(state.data)) return;
+      if (!confirm(`將這台裝置的本機帳本複製到 ${user.email ?? '目前帳號'}，並同步到該帳號？`)) return;
+      if (!isActiveVault(user.uid, scope)) return;
+      state.data = structuredClone(guest);
+      try {
+        saveData();
+      } catch {
+        state.data = readVaultLocal(user.uid).data;
+        return alert('無法儲存複製後的帳本，本機帳本已保留。');
+      }
+      document.getElementById('adoptVaultGuest').hidden = true;
+      render();
+    };
+
     window.manualUploadToCloud = async () => {
-      if (!currentUser) return;
-      if (!confirm('確定要用目前畫面的本機資料覆蓋雲端備份嗎？')) return;
-      await pushToCloud(currentUser, false);
+      const user = currentUser;
+      const scope = vaultScopeVersion;
+      if (!user || !isActiveVault(user.uid, scope) || activeWrite || activeRead) return;
+      try {
+        const snapshot = await getDocFromServer(doc(db, 'users', user.uid, 'vault', 'main'));
+        if (!isActiveVault(user.uid, scope)) return;
+        const replaceBase = snapshot.exists() ? Number(snapshot.data().updatedAt) || 0 : null;
+        if (!confirm(`確定要用目前帳本覆蓋 ${user.email ?? '目前帳號'} 的雲端備份？`)) return;
+        readReady = true;
+        if (await pushToCloud(user.uid, scope, { explicit: true, replaceBase })) alert('已同步到目前帳號。');
+      } catch {
+        if (isActiveVault(user.uid, scope)) alert('無法讀取目前帳號的雲端備份。');
+      }
     };
 
     window.manualDownloadFromCloud = async () => {
-      if (!currentUser) return;
-      await pullFromCloudOnLogin(currentUser, false);
-      alert('已從雲端載入最新資料！');
+      const uid = activeVaultUid;
+      const scope = vaultScopeVersion;
+      if (!uid || !isActiveVault(uid, scope)) return;
+      if (readVaultLocal(uid).pending && !confirm('目前帳號有未同步的修改。確定要以雲端資料取代嗎？')) return;
+      if (await pullFromCloud(uid, scope, { discard: true })) alert('已檢查目前帳號的雲端資料。');
     };
 
     getRedirectResult(auth).catch(() => {});
 
     onAuthStateChanged(auth, async (user) => {
-      const shouldPrompt = !!user && (manualLoginPending || sessionStorage.getItem('lv_manual_login') === '1');
-      manualLoginPending = false;
-      sessionStorage.removeItem('lv_manual_login');
       clearTimeout(syncTimer);
+      const scope = ++vaultScopeVersion;
       hydratedVaultUid = null;
+      readReady = false;
+      conflict = false;
+      activeRead = null;
+      activeWrite = null;
       currentUser = user;
+      activeVaultUid = user?.uid ?? null;
+      for (const id of ['vaultImport', 'renameAssetDialog', 'historyNoteDialog']) document.getElementById(id).close();
+      closeAddModal();
+      closeUpdateModal();
+      closeBackupModal();
+      state.data = loadData();
+      state.expandedHistoryIds = {};
+      render();
+      updateLastSyncTime(user ? readVaultLocal(user.uid).base : null);
+      refreshGuestActions();
 
       const outView = document.getElementById('cloudLoggedOutView');
       const inView = document.getElementById('cloudLoggedInView');
@@ -1869,7 +1999,7 @@
       if (user) {
         outView.classList.add('hidden');
         inView.classList.remove('hidden');
-        btnLabel.textContent = '已雲端同步';
+        btnLabel.textContent = '檢查雲端…';
         cloudIcon.classList.remove('text-sky-800');
         cloudIcon.classList.add('text-teal-700');
 
@@ -1888,11 +2018,8 @@
           fallback.textContent = (user.displayName || user.email || 'U')[0].toUpperCase();
         }
 
-        const savedTs = localStorage.getItem('lv_last_cloud_sync');
-        if (savedTs) updateLastSyncTime(Number(savedTs));
-
-        if (await pullFromCloudOnLogin(user, shouldPrompt) && auth.currentUser?.uid === user.uid) {
-          hydratedVaultUid = user.uid;
+        if (await pullFromCloud(user.uid, scope) && isActiveVault(user.uid, scope)) {
+          refreshGuestActions();
         }
       } else {
         outView.classList.remove('hidden');
