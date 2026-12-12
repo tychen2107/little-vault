@@ -189,18 +189,18 @@
   </div>
   <div id="app" class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
     <!-- 頂部標題列 -->
-    <header class="flex flex-wrap items-center justify-between gap-3 mb-7">
-      <div class="flex items-center gap-3 cursor-pointer" onclick="backToVaultHome()">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-200 via-emerald-100 to-amber-100 flex items-center justify-center shadow-xs border border-white">
-          <i data-lucide="piggy-bank" class="w-5 h-5 text-sky-900/85"></i>
+    <header class="mb-7 flex flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-center gap-2.5 sm:gap-3 cursor-pointer" onclick="backToVaultHome()">
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white bg-gradient-to-br from-sky-100 via-white/85 to-amber-100 shadow-xs">
+          <img src="./header-gold-pig.webp" width="44" height="44" class="h-11 w-11 object-contain" alt="">
         </div>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-800">小金庫</h1>
-          <p class="text-xs text-stone-500">原幣別總餘額 · 投入本金 · 隨手記日期足跡</p>
+          <h1 class="text-[27px] leading-tight sm:text-3xl font-bold tracking-tight text-stone-800">小金庫</h1>
+          <p class="mt-0.5 text-xs text-stone-600">原幣別總餘額 · 投入本金 · 隨手記日期足跡</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button onclick="togglePrivacy()" id="privacyBtn" title="顯示/隱藏金額"
           class="glass-card px-3 py-2 rounded-xl text-stone-700 hover:bg-white/95 transition flex items-center gap-1.5 text-xs font-medium">
           <i data-lucide="eye" id="privacyIcon" class="w-4 h-4"></i>
