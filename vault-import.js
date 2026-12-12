@@ -21,7 +21,9 @@
   function stopPending() {
     if (!pending) return;
     clearInterval(pending.timer);
-    pending.popup.close();
+    pending.channel?.close();
+    pending.popup?.close();
+    if (pending.channel) localStorage.removeItem(pending.requestKey);
     pending = null;
   }
 
@@ -55,20 +57,35 @@
     stopPending();
     clearPreview();
     const token = crypto.randomUUID();
-    const url = new URL(sources[source].path, location.origin);
+    const url = new URL(sources[source].path + 'index.html', location.origin);
     url.search = new URLSearchParams({ vaultRequest: token, asOf: date });
+    const expires = Date.now() + 300000;
+    const requestKey = `little_vault_request_v2:${token}`;
+    let channel;
+    if (typeof BroadcastChannel === 'function') {
+      try {
+        channel = new BroadcastChannel(requestKey);
+        localStorage.setItem(requestKey, JSON.stringify({ source, date, expires }));
+      } catch {
+        channel?.close();
+        channel = undefined;
+      }
+    }
     const popup = window.open(url, '_blank', 'popup,width=530,height=740');
-    if (!popup) return message('請允許彈出式視窗後再試一次。');
-    const request = { popup, source, token, date, account, expires: Date.now() + 300000 };
+    if (!popup && !channel) return message('請允許彈出式視窗後再試一次。');
+    const request = { popup, channel, requestKey, source, token, date, account, expires };
     pending = request;
+    if (channel) channel.onmessage = event => {
+      if (event.origin === location.origin && pending === request) receiveSource(request, event.data);
+    };
     request.timer = setInterval(() => {
-      if (Date.now() < request.expires && !popup.closed) return;
-      // Allow the last posted message to reach the opener before clearing the request.
-      if (popup.closed && !request.closedAt) {
+      if (Date.now() < request.expires && (request.channel || !popup.closed)) return;
+      // In older browsers, give a popup time to deliver its last message before clearing.
+      if (!request.channel && Date.now() < request.expires && !request.closedAt) {
         request.closedAt = Date.now();
         return;
       }
-      if (popup.closed && Date.now() - request.closedAt < 1000) return;
+      if (request.closedAt && Date.now() - request.closedAt < 1000) return;
       stopPending();
       message('連線已關閉或逾時，請重新開啟。');
     }, 500);
@@ -90,10 +107,12 @@
   }
 
   window.addEventListener('message', event => {
-    const request = pending;
-    const data = event.data;
-    if (!request || !dialog.open || event.origin !== location.origin || event.source !== request.popup ||
-        Date.now() >= request.expires || data?.type !== 'vault-source-v1' ||
+    if (!pending?.popup || event.origin !== location.origin || event.source !== pending.popup) return;
+    receiveSource(pending, event.data);
+  });
+
+  function receiveSource(request, data) {
+    if (!dialog.open || Date.now() >= request.expires || data?.type !== 'vault-source-v1' ||
         data.source !== request.source || data.token !== request.token || data.date !== request.date) return;
     stopPending();
     if (window.vaultCloudIdentity?.() !== request.account) return message('小金庫帳號已切換，請重新連線。');
@@ -106,7 +125,7 @@
     drawRows(preview);
     message(linked ? '勾選要帶入的帳本，並選擇小金庫帳戶。' :
       '第一次帶入。儲存時會將這個來源帳號連結到目前的小金庫帳號。');
-  });
+  }
 
   function assetSourceIds(item, source, uid, date) {
     const entry = getSortedHistory(item).find(record => record.date <= date &&
