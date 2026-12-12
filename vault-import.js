@@ -1,7 +1,9 @@
 (() => {
   const sources = {
     stocks: { app: '股股有錢賺', path: '/gugu-stock/', category: 'invest', field: 'cost' },
-    fx: { app: '亭有錢途', path: '/my-life-space/', category: 'deposit', field: 'amount' }
+    fx: { app: '亭有錢途', path: '/my-life-space/', category: 'deposit', field: 'amount' },
+    funds: { app: '亭有錢途', path: '/my-life-space/', category: 'invest', field: 'cost' },
+    policies: { app: '亭有錢途', path: '/my-life-space/', category: 'policy', field: 'paid' }
   };
   const el = id => document.getElementById(id);
   const dialog = el('vaultImport');
@@ -47,7 +49,7 @@
 
   const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
-  const linkKey = (uid, source) => `little_vault_source_v1:${uid}:${source}`;
+  const linkKey = (uid, source) => `little_vault_source_v1:${uid}:${source === 'stocks' ? source : 'fx'}`;
 
   window.requestVaultSource = source => {
     const account = window.vaultCloudIdentity?.();
@@ -58,7 +60,7 @@
     clearPreview();
     const token = crypto.randomUUID();
     const url = new URL(sources[source].path + 'index.html', location.origin);
-    url.search = new URLSearchParams({ vaultRequest: token, asOf: date });
+    url.search = new URLSearchParams({ vaultRequest: token, asOf: date, vaultSource: source });
     const expires = Date.now() + 300000;
     const requestKey = `little_vault_request_v2:${token}`;
     let channel;
@@ -100,6 +102,11 @@
           typeof row.name !== 'string' || row.name.length > 250 ||
           !/^[A-Z]{3,8}$/.test(row.currency) || row.currency === 'GOLD' ||
           (source === 'stocks' && row.currency !== 'TWD') ||
+          (source === 'funds' && row.currency !== 'USD') ||
+          (source === 'policies' && (row.currency === 'TWD' || row.id !== 'policy-total:' + row.currency ||
+            !['active', 'ended', 'incomplete'].includes(row.status) ||
+            (row.status === 'ended' && row.amount !== 0) ||
+            (row.status === 'incomplete') !== (row.amount === null))) ||
           (row.amount !== null && (!Number.isFinite(row.amount) || row.amount < -1e-8))) return false;
       ids.add(row.id);
     }
@@ -123,7 +130,8 @@
     if (linked && linked !== data.uid) return message('目前驗證的來源帳號和已連結帳號不同。');
     preview = { ...request, uid: data.uid, key, rows: data.rows };
     drawRows(preview);
-    message(linked ? '勾選要帶入的帳本，並選擇小金庫帳戶。' :
+    const available = data.rows.some(row => row.amount !== null);
+    message(!available ? '截至這天查無可帶入的紀錄。' : linked ? '勾選要帶入的項目，並選擇小金庫帳戶。' :
       '第一次帶入。儲存時會將這個來源帳號連結到目前的小金庫帳號。');
   }
 
@@ -148,9 +156,9 @@
       const check = document.createElement('input');
       check.type = 'checkbox';
       check.disabled = row.amount === null;
-      check.checked = request.rows.length === 1 && !check.disabled;
-      const suffix = row.amount === null ? '查無截至當日的餘額紀錄' :
-        `${row.currency} ${Math.max(0, row.amount).toLocaleString('zh-TW', {maximumFractionDigits: 8})}`;
+      check.checked = request.rows.length === 1 && !check.disabled && row.status !== 'ended';
+      const suffix = row.amount === null ? '截至當日的紀錄不足' :
+        `${row.currency} ${Math.max(0, row.amount).toLocaleString('zh-TW', {maximumFractionDigits: 8})}${row.status === 'ended' ? '（全部已解約）' : ''}`;
       label.append(check, document.createTextNode(` ${row.name} · ${suffix}`));
       block.append(label);
       const select = document.createElement('select');
@@ -158,12 +166,16 @@
       select.setAttribute('aria-label', `${row.name}要更新的小金庫帳戶`);
       if (!check.disabled) {
         select.add(new Option('請選擇帳戶', ''));
-        select.add(new Option('建立一個獨立帳戶', 'new:single'));
-        if (request.source === 'fx') select.add(new Option(`合併到新的 ${row.currency} 合計帳戶`, 'new:total'));
+        if (request.source !== 'policies') select.add(new Option('建立一個獨立帳戶', 'new:single'));
+        if (['fx', 'funds', 'policies'].includes(request.source)) {
+          const title = request.source === 'funds' ? '美元基金合計' : request.source === 'policies' ? row.name : row.currency + ' 合計';
+          select.add(new Option(`建立新的「${title}」帳戶`, 'new:total'));
+        }
         const candidates = state.data.assets.filter(item => item.currency === row.currency && item.category === config.category);
         for (const item of candidates) select.add(new Option(item.name, `id:${item.id}`));
         const remembered = candidates.filter(item => rememberedIds(item, request.source, request.uid).includes(row.id));
         if (remembered.length === 1) select.value = `id:${remembered[0].id}`;
+        else if (request.source === 'policies' && !candidates.length) select.value = 'new:total';
         block.append(select);
       }
       list.append(block);
@@ -183,9 +195,9 @@
         throw new Error('目標帳戶已變更，請重新帶入。');
       }
       const key = item?.id ?? (select.value === 'new:total' ? `total:${row.currency}` : `single:${row.id}`);
-      if (!destinations.has(key)) destinations.set(key, {
-        item, currency: row.currency, name: select.value === 'new:total' ? `${row.currency} 合計` : row.name, rows: []
-      });
+      const name = select.value !== 'new:total' || request.source === 'policies' ? row.name :
+        request.source === 'funds' ? '美元基金合計' : row.currency + ' 合計';
+      if (!destinations.has(key)) destinations.set(key, { item, currency: row.currency, name, rows: [] });
       destinations.get(key).rows.push(row);
     }
     if (!destinations.size) throw new Error('請至少勾選一筆。');
@@ -211,6 +223,16 @@
     const assets = structuredClone(state.data.assets);
     try {
       const destinations = collectDestinations(request, assets);
+      if (request.source === 'policies') {
+        for (const { item, rows, currency } of destinations.values()) {
+          if (item?.policyEndedOn && item.policyEndedOn <= request.date && rows[0].status !== 'ended') {
+            throw new Error(`「${item.name}」已手動標記全部解約，請先確認帳戶的解約日期。`);
+          }
+          const others = assets.filter(asset => asset !== item && asset.category === 'policy' &&
+            asset.currency === currency && Number(getLatestEntry(asset, request.date)?.paid) > 0);
+          if (others.length && !confirm(`同幣別還有這些保單帳戶：${others.map(asset => asset.name).join('、')}。若已包含在合計中，儲存會重複計入。確定繼續？`)) return;
+        }
+      }
       const lines = [...destinations.values()].map(({ item, rows, name, currency }) => {
         const replace = item?.history.some(entry => entry.date === request.date) ? '（更新當日紀錄）' : '';
         const sources = rows.length > 1 ? `｜來源：${rows.map(row => row.name).join('、')}` : '';
@@ -227,6 +249,7 @@
           [config.field]: rows.reduce((total, row) => total + Math.max(0, row.amount), 0),
           source: { app: request.source, uid: request.uid, ids: rows.map(row => row.id) }
         };
+        if (request.source === 'policies') entry.allPoliciesEnded = rows[0].status === 'ended';
         if (index < 0) asset.history.push(entry);
         else asset.history[index] = entry;
       }

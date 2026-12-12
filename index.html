@@ -250,7 +250,9 @@
     <input id="vaultImportDate" type="date" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
     <div class="mt-3 flex flex-wrap gap-2">
       <button type="button" onclick="requestVaultSource('stocks')" class="rounded-xl bg-sky-100 px-3 py-2 text-sm">股股有錢賺</button>
-      <button type="button" onclick="requestVaultSource('fx')" class="rounded-xl bg-emerald-100 px-3 py-2 text-sm">亭有錢途</button>
+      <button type="button" onclick="requestVaultSource('fx')" class="rounded-xl bg-emerald-100 px-3 py-2 text-sm">亭有錢途 · 外幣帳本</button>
+      <button type="button" onclick="requestVaultSource('funds')" class="rounded-xl bg-sky-100 px-3 py-2 text-sm">亭有錢途 · 美元基金</button>
+      <button type="button" onclick="requestVaultSource('policies')" class="rounded-xl bg-amber-100 px-3 py-2 text-sm">亭有錢途 · 外幣保單</button>
     </div>
     <p id="vaultImportStatus" role="status" class="my-3 text-sm text-stone-600"></p>
     <div id="vaultImportRows" class="space-y-2 text-sm"></div>
@@ -285,6 +287,11 @@
       <label for="editAssetNote" class="block text-sm">帳戶備註（選填）</label>
       <input id="editAssetNote" type="text"
         class="w-full rounded-xl border border-sky-200 px-3 py-2">
+      <div id="editPolicyEndFields" hidden>
+        <label for="editPolicyEndDate" class="block text-sm">保單全部解約日期（選填）</label>
+        <input id="editPolicyEndDate" type="date" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
+        <p class="mt-1 text-xs text-stone-500">從這天起已繳保費停止計入總水位。只有合計帳戶裡的保單都已解約時才填。</p>
+      </div>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="document.getElementById('renameAssetDialog').close()"
           class="rounded-xl bg-stone-100 px-4 py-2 text-sm">取消</button>
@@ -618,9 +625,15 @@
       return [...item.history].sort((a, b) => b.date.localeCompare(a.date));
     }
 
-    function getLatestEntry(item) {
+    function getLatestEntry(item, asOf = null) {
       const sorted = getSortedHistory(item);
-      return sorted[0] || {};
+      const entry = asOf ? sorted.find(record => record.date <= asOf) : sorted[0];
+      const endedOn = item.policyEndedOn;
+      if (item.category === 'policy' && typeof endedOn === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(endedOn) && endedOn <= (asOf ?? todayStr())) {
+        return { ...entry, date: entry?.date > endedOn ? entry.date : endedOn, paid: 0, allPoliciesEnded: true };
+      }
+      return entry ?? (asOf ? null : {});
     }
 
     function getUnitDecimals(unit) {
@@ -673,11 +686,11 @@
       const map = Object.create(null);
 
       state.data.assets.forEach(item => {
-        const latest = asOf ? getSortedHistory(item).find(entry => entry.date <= asOf) : getLatestEntry(item);
+        const latest = getLatestEntry(item, asOf);
         if (asOf && !latest) return;
         const u = item.category === 'gold' ? 'GOLD' : item.currency;
         if (!map[u]) {
-          map[u] = { unit: u, holding: 0, invest: 0, count: 0, latestDate: '' };
+          map[u] = { unit: u, holding: 0, invest: 0, count: 0, latestDate: '', showZeroPolicy: false };
         }
         map[u].count += 1;
         if (latest.date && latest.date > map[u].latestDate) {
@@ -688,6 +701,7 @@
           map[u].holding += Number(latest.amount || 0);
         } else if (item.category === 'policy') {
           map[u].holding += Number(latest.paid || 0);
+          map[u].showZeroPolicy ||= latest.allPoliciesEnded === true;
         } else if (item.category === 'invest') {
           map[u].invest += Number(latest.cost || 0);
         } else if (item.category === 'gold') {
@@ -697,7 +711,7 @@
       });
 
       return Object.values(map)
-        .filter(s => s.count > 0 && (asOf || s.holding !== 0 || s.invest !== 0))
+        .filter(s => s.count > 0 && (asOf || s.showZeroPolicy || s.holding !== 0 || s.invest !== 0))
         .sort((a, b) => {
           const ia = order.indexOf(a.unit);
           const ib = order.indexOf(b.unit);
@@ -1075,7 +1089,7 @@
           <div class="space-y-3">
             ${list.map(item => {
               const history = getSortedHistory(item);
-              const latest = history[0] || {};
+              const latest = getLatestEntry(item);
               const isExpanded = !!state.expandedHistoryIds[item.id];
               const accountNote = getAssetNote(item);
 
@@ -1104,7 +1118,7 @@
                 `;
               } else if (item.category === 'policy') {
                 mainValueHtml = `
-                  <div class="text-[11px] text-stone-500">累積已繳總額</div>
+                  <div class="text-[11px] text-stone-500">${latest.allPoliciesEnded ? '已解約 · 計入總水位' : '累積已繳總額'}</div>
                   <div class="text-base sm:text-lg font-bold text-stone-800">${meta.symbol} ${fmtNum(latest.paid, dec)}</div>
                 `;
                 subBadgesHtml = `
@@ -1206,6 +1220,8 @@
     function sourceHistoryLabel(entry) {
       if (entry.source?.app === 'stocks') return '股股有錢賺';
       if (entry.source?.app === 'fx') return '亭有錢途';
+      if (entry.source?.app === 'funds') return '亭有錢途 · 美元基金';
+      if (entry.source?.app === 'policies') return entry.allPoliciesEnded ? '亭有錢途 · 全部已解約' : '亭有錢途 · 外幣保單';
       return '';
     }
 
@@ -1437,7 +1453,7 @@
       const end = vaultMonthEnd(month);
       if (!end || month > today.slice(0, 7)) return alert('請選擇本月或更早的月份。');
       const asOf = end > today ? today : end;
-      const missing = state.data.assets.filter(item => !getSortedHistory(item).some(entry => entry.date <= asOf));
+      const missing = state.data.assets.filter(item => !getLatestEntry(item, asOf));
       const summaries = computeUnitSummaries(asOf);
       if (!summaries.length) {
         const names = missing.map(item => item.name).join('、');
@@ -1640,6 +1656,10 @@
       document.getElementById('renameAssetId').value = item.id;
       field.value = item.name;
       document.getElementById('editAssetNote').value = getAssetNote(item);
+      const policyEnd = document.getElementById('editPolicyEndDate');
+      document.getElementById('editPolicyEndFields').hidden = item.category !== 'policy';
+      policyEnd.max = todayStr();
+      policyEnd.value = item.category === 'policy' ? item.policyEndedOn ?? '' : '';
       field.setCustomValidity('');
       dialog.showModal();
       field.select();
@@ -1662,9 +1682,14 @@
         return;
       }
       const note = document.getElementById('editAssetNote').value.trim();
-      if (item && (item.name !== name || item.note !== note)) {
+      const policyEnd = item?.category === 'policy' ? document.getElementById('editPolicyEndDate').value : '';
+      if (item && (item.name !== name || item.note !== note || (item.policyEndedOn ?? '') !== policyEnd)) {
         item.name = name;
         item.note = note;
+        if (item.category === 'policy') {
+          if (policyEnd) item.policyEndedOn = policyEnd;
+          else delete item.policyEndedOn;
+        }
         saveData();
         render();
       }
