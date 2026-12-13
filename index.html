@@ -247,7 +247,7 @@
     class="m-auto w-[min(92%,32rem)] max-h-[85vh] overflow-auto rounded-3xl bg-white text-stone-800 p-5 shadow-xl backdrop:bg-stone-900/30">
     <h2 id="vaultImportTitle" class="mb-3 text-lg font-bold">從其他帳本帶入</h2>
     <label for="vaultImportDate" class="block text-sm">截至日期</label>
-    <input id="vaultImportDate" type="date" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
+    <input id="vaultImportDate" type="text" placeholder="115/12/13" autocomplete="off" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
     <div class="mt-3 flex flex-wrap gap-2">
       <button type="button" onclick="requestVaultSource('stocks')" class="rounded-xl bg-sky-100 px-3 py-2 text-sm">股股有錢賺</button>
       <button type="button" onclick="requestVaultSource('fx')" class="rounded-xl bg-emerald-100 px-3 py-2 text-sm">亭有錢途 · 外幣帳本</button>
@@ -289,7 +289,7 @@
         class="w-full rounded-xl border border-sky-200 px-3 py-2">
       <div id="editPolicyEndFields" hidden>
         <label for="editPolicyEndDate" class="block text-sm">保單全部解約日期（選填）</label>
-        <input id="editPolicyEndDate" type="date" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
+        <input id="editPolicyEndDate" type="text" placeholder="115/12/13" autocomplete="off" class="mt-1 w-full rounded-xl border border-sky-200 px-3 py-2">
         <p class="mt-1 text-xs text-stone-500">從這天起已繳保費停止計入總水位。只有合計帳戶裡的保單都已解約時才填。</p>
       </div>
       <div class="flex justify-end gap-2">
@@ -360,7 +360,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-stone-600 mb-1">記錄日期</label>
-            <input type="date" id="assetDate" required
+            <input type="text" id="assetDate" placeholder="115/12/13" autocomplete="off" required
               class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
           </div>
         </div>
@@ -406,7 +406,7 @@
               <span>一鍵跳至上個月底</span>
             </button>
           </div>
-          <input type="date" id="updateDate" required
+          <input type="text" id="updateDate" placeholder="115/12/13" autocomplete="off" required
             class="w-full rounded-xl border border-sky-200/80 bg-white/90 px-3 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
         </div>
 
@@ -572,6 +572,42 @@
       chartInstance: null
     };
 
+    function formatVaultDate(iso) {
+      const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(iso ?? '');
+      if (!match) return '';
+      const [, year, month, day] = match;
+      const roc = Number(year) - 1911;
+      const prefix = roc > 0 ? String(roc) : `民前${1 - roc}`;
+      return [prefix, month, day].filter(Boolean).join('/');
+    }
+
+    function parseVaultDate(value, monthOnly = false) {
+      const input = value.trim();
+      const roc = (monthOnly ? /^(\d{1,3})\/(\d{1,2})$/ : /^(\d{1,3})\/(\d{1,2})\/(\d{1,2})$/).exec(input);
+      const iso = (monthOnly ? /^(\d{4})-(\d{2})$/ : /^(\d{4})-(\d{2})-(\d{2})$/).exec(input);
+      if ((!roc && !iso) || (roc && Number(roc[1]) < 1)) return '';
+      const [, yearText, monthText, dayText] = roc || iso;
+      const year = Number(yearText) + (roc ? 1911 : 0);
+      const month = Number(monthText);
+      const day = monthOnly ? 1 : Number(dayText);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      if (year < 1000 || date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return '';
+      return date.toISOString().slice(0, monthOnly ? 7 : 10);
+    }
+
+    function readVaultDate(id, { monthOnly = false, optional = false, max = null } = {}) {
+      const field = document.getElementById(id);
+      if (optional && !field.value.trim()) return '';
+      const date = parseVaultDate(field.value, monthOnly);
+      if (!date || (max && date > max)) {
+        const example = monthOnly ? '115/12' : '115/12/13';
+        alert(!date ? `請輸入有效的民國日期，例如 ${example}。` : '請輸入今天或更早的日期。');
+        field.focus();
+        return null;
+      }
+      return date;
+    }
+
     function todayStr() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -584,7 +620,7 @@
     }
 
     function setPrevMonthEndDate() {
-      document.getElementById('updateDate').value = prevMonthEndStr();
+      document.getElementById('updateDate').value = formatVaultDate(prevMonthEndStr());
     }
 
     function readVaultLocal(uid) {
@@ -800,7 +836,7 @@
                   ${s.latestDate ? `
                     <div class="relative mt-3 pt-2 border-t border-sky-100/80 flex items-center justify-between text-[11px] text-stone-500">
                       <span>最近更新日期</span>
-                      <span class="font-medium text-stone-600">${s.latestDate}</span>
+                      <span class="font-medium text-stone-600">${formatVaultDate(s.latestDate)}</span>
                     </div>
                   ` : ''}
                 </div>
@@ -826,7 +862,7 @@
                   </span>
                 </div>
                 <p class="text-xs sm:text-sm text-stone-600 mt-0.5">
-                  ${latestSnap ? `最近一期紀錄：${latestSnap.month}（點擊查看各月增減比較與走勢圖）` : '尚未封存月底快照，點擊進入建立本月紀錄'}
+                  ${latestSnap ? `最近一期紀錄：${formatVaultDate(latestSnap.month)}（點擊查看各月增減比較與走勢圖）` : '尚未封存月底快照，點擊進入建立本月紀錄'}
                 </p>
               </div>
             </div>
@@ -1143,7 +1179,7 @@
                 <div class="glass-card rounded-2xl p-4">
                   <div class="flex items-center gap-2">
                     <div class="min-w-0 truncate font-bold text-stone-800 text-sm sm:text-base">${escapeText(item.name)}</div>
-                    ${latest.date ? `<time class="pill-badge shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] text-stone-600">更新於 ${latest.date}</time>` : ''}
+                    ${latest.date ? `<time class="pill-badge shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] text-stone-600">更新於 ${formatVaultDate(latest.date)}</time>` : ''}
                   </div>
 
                   ${accountNote ? `<p class="mt-1 break-words text-xs text-stone-600">${escapeText(accountNote)}</p>` : ''}
@@ -1164,7 +1200,7 @@
                         ${history.map((h, idx) => `
                           <div class="flex items-center justify-between gap-2 text-xs bg-white/75 px-3 py-2 rounded-xl">
                             <div class="flex flex-wrap items-center gap-2">
-                              <span class="font-bold text-stone-700">${h.date}</span>
+                              <span class="font-bold text-stone-700">${formatVaultDate(h.date)}</span>
                               ${idx === 0 ? `<span class="px-1.5 py-0.2 bg-emerald-100 text-teal-800 rounded text-[10px] font-bold">最新</span>` : ''}
                               <span class="font-semibold text-stone-800">${formatHistorySummary(item.category, h, meta, item.currency)}</span>
                               ${sourceHistoryLabel(h) ? `<span class="text-stone-500">來源：${sourceHistoryLabel(h)}</span>` : ''}
@@ -1276,7 +1312,7 @@
           </p>
 
           <form onsubmit="handleTakeSnapshot(event)" class="flex flex-col sm:flex-row gap-2.5">
-            <input type="month" id="snapMonth" value="${defaultMonth}" required
+            <input type="text" id="snapMonth" value="${formatVaultDate(defaultMonth)}" placeholder="115/12" autocomplete="off" aria-label="封存月份（民國年／月）" required
               class="rounded-xl border border-sky-200/80 bg-white/90 px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
             <input type="text" id="snapNote" placeholder="本月財務小記（例如：11月底結算、年終入帳）"
               class="flex-1 rounded-xl border border-sky-200/80 bg-white/90 px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-sky-300" />
@@ -1325,8 +1361,8 @@
                 <div class="bg-white/80 rounded-2xl p-4 border border-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div class="flex items-center gap-2">
-                      <span class="font-bold text-stone-800 text-base">${snap.month}</span>
-                      ${snap.asOf ? `<span class="text-xs text-stone-500">截至 ${escapeText(snap.asOf)}</span>` : ''}
+                      <span class="font-bold text-stone-800 text-base">${formatVaultDate(snap.month)}</span>
+                      ${snap.asOf ? `<span class="text-xs text-stone-500">截至 ${formatVaultDate(snap.asOf)}</span>` : ''}
                       ${snap.note ? `<span class="text-xs text-stone-500">· ${escapeText(snap.note)}</span>` : ''}
                     </div>
                     <div class="grid grid-cols-2 gap-4 mt-2 text-xs">
@@ -1383,7 +1419,7 @@
       }
 
       const isGold = unit === 'GOLD';
-      const labels = sortedSnaps.map(s => s.month);
+      const labels = sortedSnaps.map(s => formatVaultDate(s.month));
       const holdingSeries = sortedSnaps.map(s => (s.totals[unit]?.holding || 0));
       const investSeries = sortedSnaps.map(s => (s.totals[unit]?.invest || 0));
 
@@ -1447,7 +1483,8 @@
 
     function handleTakeSnapshot(e) {
       e.preventDefault();
-      const month = document.getElementById('snapMonth').value;
+      const month = readVaultDate('snapMonth', { monthOnly: true });
+      if (!month) return;
       const note = document.getElementById('snapNote').value.trim();
       const today = todayStr();
       const end = vaultMonthEnd(month);
@@ -1457,10 +1494,10 @@
       const summaries = computeUnitSummaries(asOf);
       if (!summaries.length) {
         const names = missing.map(item => item.name).join('、');
-        return alert(`查無截至 ${asOf} 的餘額紀錄${names ? '：' + names : '。'}請先補登。`);
+        return alert(`查無截至 ${formatVaultDate(asOf)} 的餘額紀錄${names ? '：' + names : '。'}請先補登。`);
       }
       if (missing.length && !confirm(
-        `下列帳戶查無截至 ${asOf} 的餘額：\n${missing.map(item => item.name).join('、')}\n\n要先封存其他帳戶嗎？`
+        `下列帳戶查無截至 ${formatVaultDate(asOf)} 的餘額：\n${missing.map(item => item.name).join('、')}\n\n要先封存其他帳戶嗎？`
       )) return;
       const totals = {};
       summaries.forEach(s => {
@@ -1487,7 +1524,7 @@
     // 1. 新增帳戶 / 標的 Modal
     function openAddModal(presetUnit = null) {
       document.getElementById('assetForm').reset();
-      document.getElementById('assetDate').value = todayStr();
+      document.getElementById('assetDate').value = formatVaultDate(todayStr());
 
       if (presetUnit === 'GOLD') {
         document.getElementById('assetCategory').value = 'gold';
@@ -1613,7 +1650,8 @@
       const category = document.getElementById('assetCategory').value;
       const currency = category === 'gold' ? 'GOLD' : document.getElementById('assetCurrency').value;
       const name = document.getElementById('assetName').value.trim();
-      const date = document.getElementById('assetDate').value;
+      const date = readVaultDate('assetDate');
+      if (!date) return;
       const note = document.getElementById('assetNote').value.trim();
 
       const firstEntry = {
@@ -1658,8 +1696,7 @@
       document.getElementById('editAssetNote').value = getAssetNote(item);
       const policyEnd = document.getElementById('editPolicyEndDate');
       document.getElementById('editPolicyEndFields').hidden = item.category !== 'policy';
-      policyEnd.max = todayStr();
-      policyEnd.value = item.category === 'policy' ? item.policyEndedOn ?? '' : '';
+      policyEnd.value = item.category === 'policy' ? formatVaultDate(item.policyEndedOn) : '';
       field.setCustomValidity('');
       dialog.showModal();
       field.select();
@@ -1682,7 +1719,8 @@
         return;
       }
       const note = document.getElementById('editAssetNote').value.trim();
-      const policyEnd = item?.category === 'policy' ? document.getElementById('editPolicyEndDate').value : '';
+      const policyEnd = item?.category === 'policy' ? readVaultDate('editPolicyEndDate', { optional: true, max: todayStr() }) : '';
+      if (policyEnd === null) return;
       if (item && (item.name !== name || item.note !== note || (item.policyEndedOn ?? '') !== policyEnd)) {
         item.name = name;
         item.note = note;
@@ -1704,8 +1742,8 @@
 
       document.getElementById('updateAssetId').value = item.id;
       document.getElementById('updateModalTitle').textContent = `更新「${item.name}」總餘額`;
-      document.getElementById('updateModalSub').textContent = `目前最新紀錄日期為 ${latest.date || '無'}。可直接改日期補記上個月底數字。`;
-      document.getElementById('updateDate').value = todayStr();
+      document.getElementById('updateModalSub').textContent = `目前最新紀錄日期為 ${formatVaultDate(latest.date) || '無'}。可直接改日期補記上個月底數字。`;
+      document.getElementById('updateDate').value = formatVaultDate(todayStr());
       document.getElementById('updateNote').value = '';
       document.getElementById('dynamicUpdateFields').innerHTML = buildValueInputsHTML(item.category, 'u');
 
@@ -1727,7 +1765,8 @@
       const item = state.data.assets.find(a => a.id === assetId);
       if (!item) return;
 
-      const date = document.getElementById('updateDate').value;
+      const date = readVaultDate('updateDate');
+      if (!date) return;
       const note = document.getElementById('updateNote').value.trim();
       const newEntry = {
         id: 'h_' + Date.now(),
@@ -1757,7 +1796,7 @@
       if (!entry) return;
       historyNoteSelection = { item, entry };
       const dialog = document.getElementById('historyNoteDialog');
-      document.getElementById('historyNoteDate').textContent = `${item.name} · ${entry.date}`;
+      document.getElementById('historyNoteDate').textContent = `${item.name} · ${formatVaultDate(entry.date)}`;
       document.getElementById('historyNoteText').value = entry.note ?? '';
       dialog.showModal();
     }
@@ -1816,7 +1855,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `小金庫備份_${todayStr()}.json`;
+      a.download = `小金庫備份_${formatVaultDate(todayStr()).replaceAll('/', '-')}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -1945,7 +1984,7 @@
         return;
       }
       const d = new Date(ts);
-      el.textContent = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      el.textContent = `${formatVaultDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
     function normalizeVaultData(raw) {

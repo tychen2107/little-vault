@@ -30,8 +30,7 @@
   }
 
   window.openVaultImport = () => {
-    el('vaultImportDate').max = todayStr();
-    el('vaultImportDate').value = todayStr();
+    el('vaultImportDate').value = formatVaultDate(todayStr());
     clearPreview();
     message('');
     if (!dialog.open) dialog.showModal();
@@ -47,15 +46,13 @@
     message('');
   });
 
-  const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
   const linkKey = (uid, source) => `little_vault_source_v1:${uid}:${source === 'stocks' ? source : 'fx'}`;
 
   window.requestVaultSource = source => {
     const account = window.vaultCloudIdentity?.();
     if (!account) return message('請先在小金庫登入 Google 帳號，並等待雲端資料載入。');
-    const date = el('vaultImportDate').value;
-    if (!validDate(date) || date > todayStr()) return message('請選擇今天或以前的有效日期。');
+    const date = parseVaultDate(el('vaultImportDate').value);
+    if (!date || date > todayStr()) return message('請輸入今天或以前的民國日期，例如 115/12/13。');
     stopPending();
     clearPreview();
     const token = crypto.randomUUID();
@@ -243,7 +240,7 @@
         const sources = rows.length > 1 ? `｜來源：${rows.map(row => row.name).join('、')}` : '';
         return `${item?.name ?? name}：${currency} ${rows.reduce((total, row) => total + Math.max(0, row.amount), 0).toLocaleString('zh-TW')}${replace}${sources}`;
       });
-      if (!confirm(`確認儲存 ${request.date} 的紀錄？\n\n${lines.join('\n')}`)) return;
+      if (!confirm(`確認儲存 ${formatVaultDate(request.date)} 的紀錄？\n\n${lines.join('\n')}`)) return;
       for (const { item, rows, name, currency } of destinations.values()) {
         const asset = item ?? { id: crypto.randomUUID(), category: config.category, currency, name, note: '', history: [] };
         if (!item) assets.push(asset);
