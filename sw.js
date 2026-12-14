@@ -1,4 +1,4 @@
-const CACHE_NAME = 'little-vault-pwa-v23';
+const CACHE_NAME = 'little-vault-pwa-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './icon.png',
   './privacy.js',
   './vault-import.js',
+  './restore-guard.js',
   './privacy-lock.png',
   './header-gold-pig.webp'
 ];

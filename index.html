@@ -523,7 +523,7 @@
 
         <label class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-amber-50/90 hover:bg-amber-100/80 text-amber-900 text-sm font-medium transition border border-amber-200/60 cursor-pointer">
           <span class="flex items-center gap-2"><i data-lucide="upload" class="w-4 h-4"></i> 匯入 JSON 備份還原</span>
-          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          <input type="file" accept=".json" onchange="importVaultWithPreview(event)" class="hidden" />
           <i data-lucide="chevron-right" class="w-4 h-4"></i>
         </label>
 
@@ -536,6 +536,33 @@
     </div>
   </div>
 
+  <style>
+    #vaultRestoreGuard {color:#292524;background:#fffdf7;width:min(93vw,530px);max-height:88dvh;box-sizing:border-box;overflow:auto;border:1px solid #c9bcae;border-radius:18px;padding:16px;overflow-wrap:anywhere}
+    #vaultRestoreGuard::backdrop {background:#282f36a0}
+    #vaultRestoreGuard h2 {font-size:1.2rem;margin:0 0 .65em;font-weight:bold}
+    #vaultRestoreGuard p,#vaultRestoreGuard details {margin:.55em 0}
+    #vaultRestoreGuard details {padding:.45em;border:1px solid #e7ddd0;border-radius:8px}
+    #vaultRestoreGuard ul {list-style:disc;padding-left:1.25em}
+    #vaultRestoreGuard label {display:flex;align-items:flex-start;gap:.5em;margin:.65em 0}
+    #vaultRestoreGuard label input {flex:none;margin-top:.22em}
+    #vaultRestoreGuard button {padding:.55em .8em;border-radius:10px;border:1px solid #baad9c;margin:.2em;background:#f5eee5}
+    #vaultRestoreGuard button[data-replace]:not(:disabled) {background:#185878;color:white}
+    #vaultRestoreGuard :disabled {opacity:.5}
+    #vaultRestoreGuard .restore-warning {color:#8b302c;font-weight:600}
+    #vaultRestoreGuard [hidden] {display:none!important}
+  </style>
+  <dialog id="vaultRestoreGuard" aria-labelledby="vaultRestoreTitle">
+    <h2 id="vaultRestoreTitle">覆蓋前先看差異</h2>
+    <div data-differences></div>
+    <div data-verify>
+      <p>這是整份還原，不會合併帳本。</p>
+      <button type="button" data-download>下載還原前備份 JSON</button>
+      <label><input type="checkbox" disabled>我已確認還原前備份檔下載完成</label>
+      <button type="button" data-replace disabled>確認覆蓋</button>
+    </div>
+    <button type="button" data-cancel>返回</button>
+    <p role="status"></p>
+  </dialog>
   <script src="./privacy.js"></script>
   <script>
     const LEGACY_VAULT_KEY = 'little_vault_asset_journal_v1';
@@ -1860,32 +1887,6 @@
       URL.revokeObjectURL(url);
     }
 
-    function importJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      const originalScope = vaultScopeVersion;
-      reader.onload = ev => {
-        if (originalScope !== vaultScopeVersion) return alert('帳本已切換，請重新匯入備份。');
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (parsed && Array.isArray(parsed.assets)) {
-            state.data = { assets: parsed.assets, snapshots: parsed.snapshots || [] };
-            saveData();
-            closeBackupModal();
-            backToVaultHome();
-            if (state.route === 'home') render();
-            alert('備份匯入成功！');
-          } else {
-            alert('檔案格式不正確');
-          }
-        } catch (err) {
-          alert('無法讀取此 JSON 檔案');
-        }
-      };
-      reader.readAsText(file);
-    }
-
     function clearAllData() {
       if (!confirm('確定要清空所有範例資料並從零開始記錄嗎？')) return;
       state.data = { assets: [], snapshots: [] };
@@ -1901,6 +1902,7 @@
     updateLockButtonVisibility();
   </script>
 
+  <script src="./restore-guard.js"></script>
   <script src="./vault-import.js"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -2223,6 +2225,7 @@
     onAuthStateChanged(auth, async (user) => {
       clearTimeout(syncTimer);
       const scope = ++vaultScopeVersion;
+      window.cancelVaultRestorePreview?.();
       hydratedVaultUid = null;
       readReady = false;
       conflict = false;
